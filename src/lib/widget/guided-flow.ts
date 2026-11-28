@@ -345,14 +345,15 @@ export function guidedMetaOf(m: GuidedMessageLike | null | undefined): GuidedAns
 /**
  * Where to pick the flow up when the widget loads a conversation: at the
  * first question on a chat that has only the greeting, or at the step after
- * the last answer. Null once the visitor has typed anything of their own, a
- * person or the bot has written, or the flow ended: the flow never comes
- * back over a real conversation.
+ * the last answer. A new chat started from the widget has no greeting: its
+ * first stored message is already an answer. Null once the visitor has typed
+ * anything of their own, a person or the bot has written, or the flow ended:
+ * the flow never comes back over a real conversation.
  */
 export function guidedResume(flow: GuidedFlow, messages: GuidedMessageLike[]): GuidedState | null {
   if (!guidedFlowRuns(flow)) return null;
   const real = messages.filter((m) => !m.is_internal && !(m.metadata as { system_event?: unknown } | null)?.system_event);
-  if (!real.some((m) => m.metadata?.is_welcome)) return null;
+  if (!real.some((m) => m.metadata?.is_welcome || guidedMetaOf(m))) return null;
   if (real.some((m) => m.sender_type !== 'visitor' && !m.metadata?.is_welcome)) return null;
   const visitor = real.filter((m) => m.sender_type === 'visitor');
   if (visitor.some((m) => !guidedMetaOf(m))) return null;

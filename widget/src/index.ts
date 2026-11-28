@@ -4102,43 +4102,62 @@ class ZentryWidget {
 
       /* ── Guided questions ───────────────────────────────────────────── */
 
+      /* Bot rows carry the brand avatar; the guided buttons line up with
+         the bubbles beside it (30px avatar + 8px gap). */
+      .chatify-message-row.has-avatar {
+        align-items: center;
+        gap: 8px;
+      }
+      .chatify-row-avatar {
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        overflow: hidden;
+        font-size: 12px;
+        align-self: flex-end;
+        margin-bottom: 2px;
+      }
+      .chatify-message-row.has-avatar .chatify-msg-agent { max-width: calc(82% - 38px); }
+
       .chatify-guided {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 2px 0 8px;
-        width: 92%;
-        align-self: flex-start;
+        gap: 10px;
+        margin: 2px 0 10px 38px;
+        width: calc(100% - 38px);
         box-sizing: border-box;
-        margin-right: auto;
         animation: w-bubble-in .25s var(--w-ease-out) both;
       }
+      .chatify-guided:first-child { margin-top: 0; }
       .chatify-guided-options {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
+        gap: 8px;
       }
       .chatify-guided-option {
-        min-height: 40px;
+        min-height: 46px;
         padding: 8px 10px;
-        border: 1.5px solid var(--w-line);
-        border-radius: 12px;
-        background: var(--w-surface);
+        border: 1px solid var(--w-brand-a28);
+        border-color: color-mix(in srgb, var(--w-brand) 55%, transparent);
+        border-radius: 10px;
+        background: var(--w-brand-a08);
         color: var(--w-ink);
         font: inherit;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 600;
-        line-height: 1.3;
+        line-height: 1.25;
+        letter-spacing: -.005em;
         text-align: center;
         cursor: pointer;
-        transition: border-color .14s ease, background .14s ease, color .14s ease, transform .12s ease;
+        transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .12s ease;
       }
       .chatify-guided-option:hover {
         border-color: var(--w-brand);
-        color: var(--w-brand);
-        transform: translateY(-1px);
+        background: var(--w-brand-a16);
+        box-shadow: 0 4px 14px var(--w-brand-a16);
       }
-      .chatify-guided-option:active { transform: translateY(0); }
+      .chatify-guided-option:active { transform: scale(.98); }
       .chatify-guided-option:focus-visible,
       .chatify-guided-control:focus-visible,
       .chatify-guided-send:focus-visible,
@@ -4148,56 +4167,58 @@ class ZentryWidget {
       }
       .chatify-guided-input {
         display: flex;
-        gap: 6px;
+        gap: 8px;
       }
       .chatify-guided-input input {
         flex: 1;
         min-width: 0;
-        height: 40px;
-        padding: 0 12px;
-        border: 1.5px solid var(--w-line);
-        border-radius: 12px;
-        background: var(--w-surface);
+        height: 46px;
+        padding: 0 14px;
+        border: 1px solid var(--w-brand-a28);
+        border-radius: 10px;
+        background: var(--w-brand-a08);
         color: var(--w-ink);
         font: inherit;
         font-size: 14px;
       }
+      .chatify-guided-input input::placeholder { color: var(--w-ink-2); }
       .chatify-guided-send {
-        height: 40px;
-        padding: 0 16px;
+        height: 46px;
+        padding: 0 18px;
         border: none;
-        border-radius: 12px;
+        border-radius: 10px;
         background: var(--w-brand);
         color: var(--w-on-brand);
         font: inherit;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 600;
         cursor: pointer;
       }
       .chatify-guided-controls {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 8px;
       }
       .chatify-guided-control {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        min-height: 30px;
-        padding: 4px 11px;
+        gap: 5px;
+        min-height: 32px;
+        padding: 0 13px 0 10px;
         border: 1px solid var(--w-line);
         border-radius: 999px;
-        background: transparent;
+        background: var(--w-surface-2);
         color: var(--w-ink-2);
         font: inherit;
-        font-size: 12px;
-        font-weight: 500;
+        font-size: 12.5px;
+        font-weight: 600;
         cursor: pointer;
+        transition: color .15s ease, border-color .15s ease;
       }
-      .chatify-guided-control:hover { color: var(--w-ink); border-color: var(--w-ink-2); }
+      .chatify-guided-control:hover { color: var(--w-ink); border-color: var(--w-brand-a28); }
       .chatify-footer.is-guided { opacity: .6; }
       .chatify-footer.is-guided .chatify-textarea { cursor: not-allowed; }
-      @media (max-width: 360px) {
+      @media (max-width: 340px) {
         .chatify-guided-options { grid-template-columns: minmax(0, 1fr); }
       }
 
@@ -6609,6 +6630,13 @@ class ZentryWidget {
     // Built off-screen; commitMessages puts it on screen only if it changed.
     const stage = document.createElement('div');
 
+    if (this.messages.length === 0 && guidedState) {
+      this.renderGuidedStep(stage, guidedState);
+      this.commitMessages(body, stage);
+      this.renderRecentConversation();
+      return;
+    }
+
     if (this.messages.length === 0) {
       stage.innerHTML = `
         <div style="text-align:center; margin:auto 0; padding:0 18px;">
@@ -6757,6 +6785,9 @@ class ZentryWidget {
       }
 
       row.appendChild(bubble);
+      // The bot (and the greeting) speak with the brand's avatar; a person
+      // keeps the name tag above their bubble instead.
+      if (!isVisitor && !this.isHumanReply(msg)) this.withBotAvatar(row);
       stage.appendChild(row);
 
       // A branch that ends in "type your question" says so under the answer.
@@ -6927,7 +6958,13 @@ class ZentryWidget {
    * real conversation); a local Back / Start over only moves within it.
    */
   private currentGuidedState(): GuidedState | null {
-    if (this.legacyData || !this.conversationId) return null;
+    if (this.legacyData || !guidedFlowRuns(this.guidedFlow)) return null;
+    // A new chat (after "Send a new message", or a returning visitor): the
+    // first question shows before any conversation exists, and the first
+    // answer creates it, so opening the widget leaves no empty tickets.
+    if (!this.conversationId) {
+      return this.isPreChatCompleted && this.messages.length === 0 ? guidedStart(this.guidedFlow) : null;
+    }
     const saved = guidedResume(this.guidedFlow, this.messages);
     const local = this.guidedLocal?.convId === this.conversationId ? this.guidedLocal : null;
     if (local && (saved || this.messages.some((m) => m.pending && guidedMetaOf(m)))) return local.state;
@@ -6964,6 +7001,17 @@ class ZentryWidget {
     p.textContent = text;
     bubble.appendChild(p);
     row.appendChild(bubble);
+    return this.withBotAvatar(row);
+  }
+
+  /** Puts the brand avatar in front of a bot bubble. */
+  private withBotAvatar(row: HTMLElement): HTMLElement {
+    row.classList.add('has-avatar');
+    const avatar = document.createElement('div');
+    avatar.className = 'chatify-row-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.innerHTML = this.renderBrandAvatarHTML(false);
+    row.prepend(avatar);
     return row;
   }
 

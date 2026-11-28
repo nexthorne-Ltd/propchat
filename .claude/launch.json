@@ -12,6 +12,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/design/dev-with-mock.mjs"],
       "port": 3001
+    },
+    {
+      "name": "widget-mock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/design/widget-mock.mjs"],
+      "port": 4789
     }
   ]
 }

@@ -97,6 +97,12 @@ describe('resuming after a reload', () => {
     expect(state.trail).toEqual(['bought']);
   });
 
+  it('resumes a new chat that has answers but no greeting', () => {
+    const { saved } = walk(['Not yet']);
+    const state = guidedResume(flow, asMessages(saved).slice(1))!;
+    expect(state.at).toBe('new_topic');
+  });
+
   it('never comes back over a real conversation', () => {
     const { saved } = walk(['Not yet', 'Trading rules', 'Challenge stage', '2-Step']);
     expect(guidedResume(flow, asMessages(saved))).toBeNull();
