@@ -859,6 +859,42 @@ class ZentryWidget {
     `;
   }
 
+  /** The first few articles under the search on Home, each opening in the Help tab. */
+  private renderHomeArticles() {
+    const box = this.shadow?.getElementById('homeTopArticles');
+    if (!box) return;
+    const top = this.faqs.slice(0, 4);
+    box.innerHTML = top
+      .map(
+        (f, i) =>
+          `<button type="button" class="chatify-home-article" data-i="${i}"><span>${this.escapeHTML(f.q)}</span>` +
+          `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg></button>`
+      )
+      .join('');
+    box.querySelectorAll('.chatify-home-article').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const faq = top[Number((btn as HTMLElement).dataset.i)];
+        if (faq) this.openArticleInHelp(faq);
+      });
+    });
+  }
+
+  /** Help tab, on the article's collection, with the article open. */
+  private openArticleInHelp(faq: FAQItem) {
+    this.faqSearchQuery = '';
+    const search = this.shadow?.getElementById('helpSearchInput') as HTMLInputElement | null;
+    if (search) search.value = '';
+    this.activeSectionId = this.sections.length ? faq.sectionId || '__other__' : null;
+    this.switchTab('help');
+    this.renderFaqList();
+    const items = Array.from(this.shadow?.querySelectorAll('.chatify-faq-item') || []) as HTMLElement[];
+    const item = items.find((el) => (faq.id && el.dataset.id === faq.id) || (faq.slug && el.dataset.slug === faq.slug));
+    if (item) {
+      item.classList.add('open');
+      setTimeout(() => item.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+    }
+  }
+
   private renderFaqList() {
     const listEl = this.shadow?.getElementById('faqList');
     if (!listEl) return;
@@ -867,6 +903,7 @@ class ZentryWidget {
     if (cardHelpSearch) {
       cardHelpSearch.style.display = (this.config.showHelpTab !== false && this.faqs.length > 0) ? 'block' : 'none';
     }
+    this.renderHomeArticles();
 
     if (this.faqs.length === 0) {
       listEl.innerHTML = '';
@@ -924,20 +961,11 @@ class ZentryWidget {
           ${this.sections
             .map(
               (section) => `
-            <div class="chatify-section-card" data-section-id="${this.escapeHTML(section.id)}">
-              <div class="chatify-section-card-icon">${this.escapeHTML(section.icon || '📚')}</div>
-              <div class="chatify-section-card-info">
-                <h4 class="chatify-section-card-title">${this.escapeHTML(section.name)}</h4>
-                <p class="chatify-section-card-desc">
-                  ${
-                    section.description
-                      ? this.escapeHTML(section.description)
-                      : `${section.articleCount || 0} article${(section.articleCount || 0) === 1 ? '' : 's'}`
-                  }
-                </p>
-              </div>
-              <span class="chatify-section-card-arrow">›</span>
-            </div>
+            <button type="button" class="chatify-section-card" data-section-id="${this.escapeHTML(section.id)}">
+              <span class="chatify-section-card-title">${this.escapeHTML(section.name)}</span>
+              <span class="chatify-section-card-count">${section.articleCount || 0}</span>
+              <svg class="chatify-section-card-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
           `
             )
             .join('')}
@@ -2230,15 +2258,17 @@ class ZentryWidget {
    */
   private darkModeCSS(): string {
     const vars = `
-          --w-surface: #101013;
-          --w-surface-2: #17171b;
-          --w-surface-3: #202026;
-          --w-canvas: #0b0b0e;
+          /* A deep navy tinted by the brand colour, so the dark window
+             feels part of the brand rather than a grey box. */
+          --w-surface: color-mix(in srgb, var(--w-brand) 6%, #060a14);
+          --w-surface-2: color-mix(in srgb, var(--w-brand) 10%, #0a1020);
+          --w-surface-3: color-mix(in srgb, var(--w-brand) 16%, #0e1628);
+          --w-canvas: #04070e;
           --w-ink: #f5f5f3;
           --w-ink-2: #b4b4bc;
           --w-ink-3: #8b8b95;
-          --w-line: #232329;
-          --w-line-2: #2f2f37;
+          --w-line: color-mix(in srgb, var(--w-brand) 18%, #182134);
+          --w-line-2: color-mix(in srgb, var(--w-brand) 24%, #212c44);
           --w-success: #34d9a7;
           --w-success-soft: #0c1f1a;
           --w-success-line: #1d453a;
@@ -2259,6 +2289,190 @@ class ZentryWidget {
     if (mode === 'light') return '';
     if (mode === 'dark') return `:host { ${vars} }`;
     return `@media (prefers-color-scheme: dark) { :host { ${vars} } }`;
+  }
+
+  /**
+   * The calmer, more finished look for Home, Help and the cards: one soft
+   * brand glow behind the greeting, a single "send us a message" card, the
+   * search and top articles in one card, and Help topics as one grouped
+   * list with counts. Comes before designCSS(), so a design that restyles
+   * the hero (Modern's gradient, Minimal's flat header) still wins.
+   */
+  private polishCSS(): string {
+    return `
+      /* One glow behind the whole screen, so greeting and cards share a background. */
+      #tabHome {
+        background:
+          radial-gradient(140% 360px at 85% -60px, var(--w-brand-a28), transparent 70%),
+          var(--w-surface);
+      }
+      .chatify-home-hero {
+        padding: 22px 20px 26px;
+        background: transparent;
+        border-bottom: none;
+        color: var(--w-ink);
+      }
+      .chatify-home-content { background: transparent; }
+      .chatify-home-hero .chatify-icon-btn { background: var(--w-surface-3); color: var(--w-ink); border: 1px solid var(--w-line); }
+      .chatify-home-hero::before, .chatify-home-hero::after { display: none; }
+      .chatify-home-title {
+        color: var(--w-ink);
+        text-shadow: none;
+        font-size: 26px;
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -.02em;
+        margin-top: 22px;
+      }
+      .chatify-home-sub { color: var(--w-ink-2); font-size: 15px; margin-top: 6px; opacity: 1; }
+      .chatify-home-content { margin-top: 0; padding: 0 14px 18px; gap: 12px; }
+      .chatify-home-content .chatify-card {
+        background: var(--w-surface-2);
+        border: 1px solid var(--w-line);
+        border-radius: 16px;
+        box-shadow: none;
+      }
+
+      /* One card that is the whole button. */
+      #cardStartChat {
+        position: relative;
+        padding: 18px 76px 18px 18px;
+        border: none;
+        background: linear-gradient(135deg, var(--w-brand), color-mix(in srgb, var(--w-brand) 62%, #8fd0ff));
+        box-shadow: 0 12px 28px var(--w-brand-a28);
+        transition: transform .15s ease, box-shadow .15s ease;
+      }
+      #cardStartChat:hover { transform: translateY(-1px); box-shadow: 0 16px 32px var(--w-brand-a28); }
+      #cardStartChat .chatify-card-head { display: none; }
+      #cardStartChat .chatify-card-title { margin: 0; color: var(--w-on-brand); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+      #cardStartChat .chatify-card-sub { margin: 3px 0 0; color: var(--w-on-brand); opacity: .82; font-size: 13px; line-height: 1.4; }
+      #btnGoToMessages {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0 18px;
+        border-radius: inherit;
+        background: transparent;
+        box-shadow: none;
+        justify-content: flex-end;
+        font-size: 0;
+      }
+      #btnGoToMessages:hover { background: transparent; transform: none; box-shadow: none; }
+      #btnGoToMessages svg {
+        width: 38px;
+        height: 38px;
+        padding: 10px;
+        box-sizing: border-box;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .22);
+        color: var(--w-on-brand);
+      }
+      #btnGoToMessagesText, #homeCardCtaBadge { display: none !important; }
+
+      /* Search and the first articles, in one card. */
+      #cardHelpSearch { padding: 8px; }
+      #cardHelpSearch > .chatify-section-title, #cardHelpSearch > .chatify-card-sub { display: none; }
+      #cardHelpSearch .chatify-search-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--w-line);
+        border-radius: 12px;
+        background: var(--w-surface);
+        color: var(--w-ink-3);
+        font-size: 14px;
+        cursor: text;
+      }
+      #cardHelpSearch .chatify-search-trigger:hover { border-color: var(--w-brand-a28); }
+      #cardHelpSearch .chatify-search-trigger svg { order: 2; width: 18px; height: 18px; color: var(--w-ink-2); }
+      #cardHelpSearch .chatify-search-kbd { display: none; }
+      .chatify-home-articles { display: flex; flex-direction: column; margin-top: 4px; }
+      .chatify-home-articles:empty { display: none; }
+      .chatify-home-article {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 11px 10px 11px 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--w-ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+      }
+      .chatify-home-article span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .chatify-home-article svg { flex-shrink: 0; color: var(--w-ink-3); }
+      .chatify-home-article:hover { background: var(--w-surface-3); }
+      .chatify-home-article:focus-visible { outline: 2px solid var(--w-brand); outline-offset: -2px; }
+
+      /* Help: a plain title, the search, topics as one grouped list. */
+      #tabHelp .chatify-header-text p { display: none; }
+      #tabHelp .chatify-header-text h3 { font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+      .chatify-help-body { padding: 14px; }
+      .chatify-help-search-bar input {
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--w-line);
+        border-radius: 12px;
+        background: var(--w-surface-2);
+        color: var(--w-ink);
+        font-size: 14px;
+        box-shadow: none;
+      }
+      .chatify-help-search-bar input:focus { border-color: var(--w-brand); outline: none; box-shadow: 0 0 0 3px var(--w-brand-a16); }
+      .chatify-section-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        padding: 6px;
+        border: 1px solid var(--w-line);
+        border-radius: 16px;
+        background: var(--w-surface-2);
+      }
+      .chatify-section-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 0;
+        padding: 13px 10px 13px 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--w-ink);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transform: none;
+      }
+      .chatify-section-card:hover { background: var(--w-surface-3); box-shadow: none; transform: none; border-color: transparent; }
+      .chatify-section-card:focus-visible { outline: 2px solid var(--w-brand); outline-offset: -2px; }
+      .chatify-section-card-title {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--w-ink);
+      }
+      .chatify-section-card-count { flex-shrink: 0; font-size: 12.5px; color: var(--w-ink-3); }
+      .chatify-section-card-arrow { flex-shrink: 0; color: var(--w-ink-3); transform: none; }
+      .chatify-section-card:hover .chatify-section-card-arrow { color: var(--w-ink-2); transform: none; }
+    `;
   }
 
   /**
@@ -2621,9 +2835,10 @@ class ZentryWidget {
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              <span>Search for help articles...</span>
+              <span>Search for help</span>
               <span class="chatify-search-kbd">Search</span>
             </div>
+            <div class="chatify-home-articles" id="homeTopArticles"></div>
           </div>
         </div>
       </div>
@@ -2773,7 +2988,7 @@ class ZentryWidget {
 
         <div class="chatify-help-body">
           <div class="chatify-help-search-bar">
-            <input type="text" id="helpSearchInput" placeholder="Search answers..." />
+            <input type="text" id="helpSearchInput" placeholder="Search for help" aria-label="Search for help" />
           </div>
 
           <div class="chatify-faq-list" id="faqList"></div>
@@ -3550,7 +3765,7 @@ class ZentryWidget {
 
     const homeSearchSpan = this.shadow?.querySelector('#homeSearchTrigger span');
     if (homeSearchSpan && this.config.helpTabLabel) {
-      homeSearchSpan.textContent = `🔍 Search for ${this.config.helpTabLabel.toLowerCase()} articles...`;
+      homeSearchSpan.textContent = 'Search for help';
     }
 
     // Toggle Help Tab & Home Card Visibility based on showHelpTab setting and whether published articles exist
@@ -6464,6 +6679,7 @@ class ZentryWidget {
           transition-duration: .01ms !important;
         }
       }
+      ${this.polishCSS()}
       ${this.designCSS()}
     `;
   }

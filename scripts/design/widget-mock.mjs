@@ -53,6 +53,24 @@ http.createServer(async (req, res) => {
     }
     return send(200, { replied: true });
   }
+  // A small help centre, so Home and Help have something to show.
+  if (url.pathname === '/rest/v1/help_sections') {
+    return send(200, [
+      { id: 's1', name: 'Trading Rules', description: null, icon: '📄', order_index: 0, slug: 'rules' },
+      { id: 's2', name: 'Challenge Requirements', description: null, icon: '⚠️', order_index: 1, slug: 'challenge' },
+      { id: 's3', name: 'Withdrawals', description: null, icon: '💸', order_index: 2, slug: 'withdrawals' },
+    ]);
+  }
+  if (url.pathname === '/rest/v1/articles') {
+    const art = (id, title, section_id, n) => ({ id, title, slug: id, summary: '', content: 'Demo article text.', category: null, section_id, order_index: n, section: null });
+    return send(200, [
+      art('a1', 'Daily and maximum drawdown limits', 's1', 0),
+      art('a2', 'News trading and weekend holding', 's1', 1),
+      art('a3', 'Profit targets for each phase', 's2', 0),
+      art('a4', 'Minimum trading days', 's2', 1),
+      art('a5', 'How and when payouts are made', 's3', 0),
+    ]);
+  }
   if (url.pathname === '/api/widget/opening') { calls.push({ opening: args }); return send(200, {}); }
   const fn = url.pathname.replace('/rest/v1/rpc/', '');
   if (url.pathname.startsWith('/rest/v1/rpc/')) calls.push({ fn });
