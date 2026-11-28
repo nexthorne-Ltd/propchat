@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { ImageCropModal } from '@/components/ui/ImageCropModal';
 import { useToast } from '@/components/ui/Toast';
 import type { Workspace } from '@/types/database';
 import { SaveBar, SettingsCard, useReportDirty } from './parts';
@@ -16,7 +17,9 @@ const newId = () => `bot${Date.now().toString(36)}${Math.random().toString(36).s
 /**
  * Settings → Chat widget → Bot names & avatars: the names and photos the bot
  * uses in the widget (beside its messages, in the conversation list and the
- * chat header). With several, each visitor gets one of them and keeps it. Images go through /api/upload (Cloudinary), like the workspace logo.
+ * chat header). With several, each visitor gets one of them and keeps it. A
+ * chosen photo is cropped to a square first (ImageCropModal), then goes through
+ * /api/upload (Cloudinary), like the workspace logo.
  */
 export function BotPersonasSettings({ workspace, onWorkspaceUpdated }: { workspace: Workspace; onWorkspaceUpdated?: (w: Workspace) => void }) {
   const toast = useToast();
@@ -31,6 +34,8 @@ export function BotPersonasSettings({ workspace, onWorkspaceUpdated }: { workspa
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadFor = useRef<string | null>(null);
+  // The picture just chosen, waiting in the crop dialog before it uploads.
+  const [cropping, setCropping] = useState<{ id: string; file: File } | null>(null);
 
   const dirty = JSON.stringify(list) !== JSON.stringify(saved);
   useReportDirty(dirty);
@@ -62,10 +67,15 @@ export function BotPersonasSettings({ workspace, onWorkspaceUpdated }: { workspa
     }
   }
 
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+  function choose(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     const id = uploadFor.current;
+    if (fileRef.current) fileRef.current.value = '';
     if (!file || !id) return;
+    setCropping({ id, file });
+  }
+
+  async function upload(id: string, file: File) {
     setUploadingId(id);
     try {
       const body = new FormData();
@@ -78,13 +88,24 @@ export function BotPersonasSettings({ workspace, onWorkspaceUpdated }: { workspa
       toast.error(errorMessage(err) || 'Could not upload the picture. Try a smaller image.');
     } finally {
       setUploadingId(null);
-      if (fileRef.current) fileRef.current.value = '';
     }
   }
 
   return (
     <div className="space-y-6">
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void upload(e)} />
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={choose} />
+      {cropping && (
+        <ImageCropModal
+          file={cropping.file}
+          title="Crop the bot's photo"
+          onCancel={() => setCropping(null)}
+          onConfirm={(cropped) => {
+            const { id } = cropping;
+            setCropping(null);
+            void upload(id, cropped);
+          }}
+        />
+      )}
       <SettingsCard
         title="Bot names & avatars"
         description="Who the visitor sees answering. Each visitor gets one of these bots and keeps it on every chat. With none, the widget uses your logo and title."
