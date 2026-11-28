@@ -40,7 +40,7 @@ const viewLoading = () => <LoadingState className="flex-1" />;
 /* From tablet width up, each column of the app is a rounded white card on the
    tinted shell, with the icon rail sitting directly on the shell. Phones keep
    full-bleed screens: the cards would only waste their narrow width. */
-const PANEL = 'md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs overflow-hidden';
+const PANEL = 'md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs overflow-hidden';
 const LiveVisitorsRadar = dynamic(() => import('@/components/dashboard/LiveVisitorsRadar').then((m) => m.LiveVisitorsRadar), { loading: viewLoading });
 const SettingsHub = dynamic(() => import('@/components/dashboard/SettingsHub').then((m) => m.SettingsHub), { loading: viewLoading });
 const ReportsDashboard = dynamic(() => import('@/components/reports/ReportsDashboard').then((m) => m.ReportsDashboard), { loading: viewLoading });
@@ -2153,7 +2153,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'visitors' && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <LiveVisitorsRadar
             visitors={visitors}
             workspace={currentWorkspace}
@@ -2165,7 +2165,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'reports' && currentWorkspace && currentAgent && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <ReportsDashboard
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2176,7 +2176,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'team' && currentWorkspace && currentAgent && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <TeamChat
             supabase={supabase}
             workspaceId={currentWorkspace.id}
@@ -2197,13 +2197,13 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'tickets' && currentWorkspace && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <TicketsView workspaceId={currentWorkspace.id} request={ticketsRequest} />
         </div>
       )}
 
       {activeView === 'helpdesk' && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <HelpDeskDashboard
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2225,7 +2225,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'handovers' && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <HandoversView
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2236,7 +2236,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'unanswered' && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <UnansweredQuestionsView
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2249,7 +2249,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'settings' && (
-        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <SettingsHub
             workspace={currentWorkspace}
             currentAgent={currentAgent}

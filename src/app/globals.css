@@ -19,7 +19,8 @@
   /* --- Surfaces --- */
   --ds-canvas: #fbfbf9;          /* page background */
   --ds-canvas-alt: #f4f4f1;      /* alternating section band */
-  --ds-shell: #eef0f6;           /* app backdrop behind the dashboard's panel cards */
+  --ds-shell: #ebe8f5;           /* app backdrop behind the dashboard's panel cards (soft lavender) */
+  --ds-panel: #faf8f4;           /* the dashboard's panel cards (warm cream; white cards sit on it) */
   --ds-surface: #ffffff;         /* cards, panels, popovers */
   --ds-surface-2: #f7f7f5;       /* nested / inset panels, table headers */
   --ds-surface-3: #eeeeeb;       /* hover fill, tracks */
@@ -135,6 +136,7 @@
   --ds-canvas: #08080a;
   --ds-canvas-alt: #0d0d10;
   --ds-shell: #060609;
+  --ds-panel: #101013;
   --ds-surface: #101013;
   --ds-surface-2: #17171b;
   --ds-surface-3: #202026;
@@ -199,6 +201,7 @@
     --ds-canvas: #08080a;
     --ds-canvas-alt: #0d0d10;
     --ds-shell: #060609;
+    --ds-panel: #101013;
     --ds-surface: #101013;
     --ds-surface-2: #17171b;
     --ds-surface-3: #202026;
@@ -266,6 +269,7 @@
   --color-canvas: var(--ds-canvas);
   --color-canvas-alt: var(--ds-canvas-alt);
   --color-shell: var(--ds-shell);
+  --color-panel: var(--ds-panel);
   --color-surface: var(--ds-surface);
   --color-surface-2: var(--ds-surface-2);
   --color-surface-3: var(--ds-surface-3);

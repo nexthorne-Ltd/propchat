@@ -1857,7 +1857,7 @@ export function ChatThread({
                 ? 'rounded-2xl rounded-br-xs bg-bubble-out text-bubble-out-ink shadow-xs font-normal'
                 : isAI
                 ? 'rounded-2xl rounded-bl-xs bg-accent-soft border border-accent-line text-ink font-normal'
-                : 'rounded-2xl rounded-bl-xs bg-surface-2 border border-line text-ink font-normal'
+                : 'rounded-2xl rounded-bl-xs bg-surface border border-line text-ink font-normal'
             )}
           >
             {/* No "AI" / "Bot greeting" heading: the bubble's colour and the
@@ -2239,9 +2239,9 @@ export function ChatThread({
     : null;
 
   return (
-    <div className="@container/thread flex-1 min-w-0 h-full flex flex-col bg-surface overflow-x-hidden">
+    <div className="@container/thread flex-1 min-w-0 h-full flex flex-col bg-panel overflow-x-hidden">
       {/* ── Header ── */}
-      <header className="shrink-0 px-3 sm:px-4 py-1.5 min-h-[46px] flex items-center justify-between gap-2 border-b border-line bg-surface max-w-full overflow-hidden">
+      <header className="shrink-0 px-3 sm:px-4 py-1.5 min-h-[46px] flex items-center justify-between gap-2 border-b border-line bg-panel max-w-full overflow-hidden">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           {onBack && (
             <button
@@ -2464,7 +2464,7 @@ export function ChatThread({
       {/* ── Compact Metadata Toolbar: single line ──
           Who has it, how urgent, whether the bot answers, tags. The language
           is a correction tool, so it sits last. */}
-      <div className="shrink-0 px-3 sm:px-4 py-1 flex items-center gap-1.5 border-b border-line bg-surface min-h-[34px] overflow-x-auto no-scrollbar">
+      <div className="shrink-0 px-3 sm:px-4 py-1 flex items-center gap-1.5 border-b border-line bg-panel min-h-[34px] overflow-x-auto no-scrollbar">
         <Menu<string>
           value={conversation.assigned_agent_id || conversation.agent_id || ''}
           options={assignOptions}

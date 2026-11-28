@@ -902,9 +902,9 @@ export function ConversationList({
       : INBOX_VIEWS.find((v) => v.id === activeView)?.label || 'Inbox';
 
   return (
-    <div className="w-full flex-1 min-h-0 flex flex-col bg-surface select-none relative min-w-0">
+    <div className="w-full flex-1 min-h-0 flex flex-col bg-panel select-none relative min-w-0">
       {/* 1. Header: title (whose conversations), actions, search, status + sort */}
-      <div className="bg-surface relative z-30 min-w-0 shrink-0">
+      <div className="bg-panel relative z-30 min-w-0 shrink-0">
         <div className="h-16 px-4 md:px-5 flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             {onToggleViewsPanel && (
@@ -1005,7 +1005,7 @@ export function ConversationList({
               placeholder="Search conversations"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input input-sm h-10 md:h-9 pl-9 pr-10 rounded-full bg-surface-2 text-base md:text-ui w-full"
+              className="input input-sm h-10 md:h-9 pl-9 pr-10 rounded-full bg-surface text-base md:text-ui w-full"
             />
             {searchQuery ? (
               <button
@@ -1273,7 +1273,7 @@ export function ConversationList({
       <div
         ref={listContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overscroll-contain px-2.5 md:px-2 py-2.5 md:py-2 space-y-1 scrollbar-thin relative z-0 bg-canvas"
+        className="flex-1 overflow-y-auto overscroll-contain px-2.5 md:px-2 py-2.5 md:py-2 space-y-1 scrollbar-thin relative z-0 bg-panel"
       >
         {loading ? (
           <ConversationListSkeleton />
