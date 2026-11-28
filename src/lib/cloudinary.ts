@@ -6,15 +6,28 @@ import { userError } from '@/lib/errors/user-error';
  * separate environment variables or through the single CLOUDINARY_URL string.
  */
 export function isCloudinaryConfigured(): boolean {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  const cloudinaryUrl = process.env.CLOUDINARY_URL;
+  const cloudName = real(process.env.CLOUDINARY_CLOUD_NAME);
+  const apiKey = real(process.env.CLOUDINARY_API_KEY);
+  const apiSecret = real(process.env.CLOUDINARY_API_SECRET);
+  const cloudinaryUrl = real(process.env.CLOUDINARY_URL);
 
   return Boolean(
     (cloudName && apiKey && apiSecret) ||
     (cloudinaryUrl && cloudinaryUrl.startsWith('cloudinary://'))
   );
+}
+
+/*
+ * .env.example ships `your_cloud_name` / `your_api_key` / `your_api_secret`.
+ * A copied but unfilled .env.local used to count as configured, so every
+ * upload went to Cloudinary and failed with an opaque 500 ("Unknown API key
+ * your_api_key"). Placeholders now read as missing, and the upload route
+ * answers with its clear "not configured" message instead.
+ */
+function real(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  if (!v || /(^|[:/@])your_/.test(v)) return undefined;
+  return v;
 }
 
 // Configure Cloudinary SDK instance
