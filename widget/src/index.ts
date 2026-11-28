@@ -2145,40 +2145,10 @@ class ZentryWidget {
     const card = this.shadow?.getElementById('cardPrevConvs') as HTMLElement | null;
     const list = this.shadow?.getElementById('prevConvsList') as HTMLElement | null;
     if (!card || !list) return;
-
-    const items = this.previousConversations
-      .filter((c) => c.id !== this.conversationId && c.last_message)
-      .slice(0, 5);
-    if (items.length === 0) {
-      card.style.display = 'none';
-      return;
-    }
-    card.style.display = 'block';
-
-    list.innerHTML = items
-      .map((c) => {
-        const raw = (c.last_message?.content || '')
-          .replace(/^#{1,6}\s+/gm, '')
-          .replace(/\*\*|__|`/g, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const snippet = raw || (c.last_message?.attachment_url ? 'Sent a picture' : 'Conversation');
-        const when = this.formatRelativeTime(new Date(c.updated_at || c.created_at));
-        const closed = c.status === 'closed';
-        return `<button type="button" class="chatify-prev-item" data-id="${this.escapeHTML(c.id)}">` +
-          `<span class="chatify-prev-text"><span class="chatify-prev-snippet">${this.escapeHTML(
-            snippet.length > 70 ? snippet.slice(0, 70) + '…' : snippet
-          )}</span>` +
-          `<span class="chatify-prev-meta">${this.escapeHTML(when)} · ${closed ? 'Closed' : 'Open'}</span></span>` +
-          `<span class="chatify-prev-chevron">›</span></button>`;
-      })
-      .join('');
-
-    list.querySelectorAll('.chatify-prev-item').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.openPreviousConversation((btn as HTMLElement).getAttribute('data-id') || '');
-      });
-    });
+    // Past chats are listed in the Chat tab (renderConvList), not on Home:
+    // see renderRecentConversation for why Home shows no conversation.
+    list.innerHTML = '';
+    card.style.display = 'none';
   }
 
   private async openPreviousConversation(id: string) {
@@ -7850,8 +7820,14 @@ class ZentryWidget {
     const openConvUnreadPill = this.shadow?.getElementById('openConvUnreadPill');
     const openConvCtaBadge = this.shadow?.getElementById('openConvCtaBadge');
 
+    // Home never shows a conversation card, the way Intercom's Messenger
+    // doesn't: it named the sender after the workspace ("Bullish4ex Support")
+    // while the Chat tab showed the bot persona ("Underwood"), and called a
+    // resolved chat "Active". Conversations live in the Chat tab only; Home
+    // keeps the "Chat with us" card, whose unread badge still shows new replies.
+    const showOnHome = false;
     const hasMessages = Boolean(this.messages && this.messages.length > 0);
-    if (!this.conversationId || !hasMessages) {
+    if (!showOnHome || !this.conversationId || !hasMessages) {
       if (cardOpenConv) cardOpenConv.style.display = 'none';
       if (cardStartChat) cardStartChat.style.display = 'block';
       return;
