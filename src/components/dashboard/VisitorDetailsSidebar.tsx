@@ -560,7 +560,7 @@ export function VisitorDetailsSidebar({
                       className={cn(
                         'text-2xs px-1.5 py-0.5 rounded border transition-colors',
                         (conversation.tags || []).includes(preset)
-                          ? 'bg-accent text-white border-accent'
+                          ? 'bg-accent text-accent-ink border-accent'
                           : 'bg-surface text-ink-2 border-line hover:border-accent'
                       )}
                     >

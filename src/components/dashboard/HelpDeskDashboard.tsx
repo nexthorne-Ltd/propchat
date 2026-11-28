@@ -2501,7 +2501,7 @@ function QuickRenameSectionModal({
                   onClick={() => setIconTab('presets')}
                   className={`px-2 py-0.5 rounded font-medium transition-all ${
                     iconTab === 'presets'
-                      ? 'bg-accent text-white shadow-xs'
+                      ? 'bg-accent text-accent-ink shadow-xs'
                       : 'text-ink-3 hover:text-ink'
                   }`}
                 >
@@ -2512,7 +2512,7 @@ function QuickRenameSectionModal({
                   onClick={() => setIconTab('custom')}
                   className={`px-2 py-0.5 rounded font-medium transition-all ${
                     iconTab === 'custom'
-                      ? 'bg-accent text-white shadow-xs'
+                      ? 'bg-accent text-accent-ink shadow-xs'
                       : 'text-ink-3 hover:text-ink'
                   }`}
                 >
@@ -2563,7 +2563,7 @@ function QuickRenameSectionModal({
                           type="button"
                           onClick={() => setIcon(em)}
                           className={`w-6 h-6 rounded flex items-center justify-center text-ui transition-all cursor-pointer ${
-                            icon === em ? 'bg-accent text-white scale-110' : 'hover:bg-surface'
+                            icon === em ? 'bg-accent text-accent-ink scale-110' : 'hover:bg-surface'
                           }`}
                         >
                           {em}
@@ -3123,7 +3123,7 @@ function SectionsManagerModal({
                     onClick={() => setIconTab('presets')}
                     className={`px-2 py-0.5 rounded font-medium transition-all ${
                       iconTab === 'presets'
-                        ? 'bg-accent text-white shadow-xs'
+                        ? 'bg-accent text-accent-ink shadow-xs'
                         : 'text-ink-3 hover:text-ink'
                     }`}
                   >
@@ -3134,7 +3134,7 @@ function SectionsManagerModal({
                     onClick={() => setIconTab('custom')}
                     className={`px-2 py-0.5 rounded font-medium transition-all ${
                       iconTab === 'custom'
-                        ? 'bg-accent text-white shadow-xs'
+                        ? 'bg-accent text-accent-ink shadow-xs'
                         : 'text-ink-3 hover:text-ink'
                     }`}
                   >
@@ -3186,7 +3186,7 @@ function SectionsManagerModal({
                             type="button"
                             onClick={() => setIcon(em)}
                             className={`w-6 h-6 rounded flex items-center justify-center text-ui transition-all cursor-pointer ${
-                              icon === em ? 'bg-accent text-white scale-110' : 'hover:bg-surface-2'
+                              icon === em ? 'bg-accent text-accent-ink scale-110' : 'hover:bg-surface-2'
                             }`}
                           >
                             {em}

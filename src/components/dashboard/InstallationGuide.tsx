@@ -262,7 +262,7 @@ export default function RootLayout({ children }) {
                     className={cn(
                       'h-7.5 px-3 rounded-lg text-xs font-bold transition-all',
                       activePlatform === p
-                        ? 'bg-accent text-white shadow-xs'
+                        ? 'bg-accent text-accent-ink shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface-3'
                     )}
                   >

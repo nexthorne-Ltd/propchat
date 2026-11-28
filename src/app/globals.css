@@ -261,6 +261,54 @@
 }
 
 /* ==========================================================================
+   Mono accent — the agent dashboard
+   The dashboard (and anything it portals: menus, modals, the palette) uses a
+   neutral accent instead of the brand blue: near-black buttons, selection and
+   focus in light mode, near-white in dark, the way Intercom's inbox does.
+   The dashboard puts `ds-mono` on <html> while it is mounted, so the
+   marketing site and the help center keep the blue. Outgoing chat bubbles
+   become a soft blue with dark text. tokens.test.ts checks these pairs too.
+   ========================================================================== */
+
+:root.ds-mono {
+  --ds-accent: #111114;
+  --ds-accent-hover: #2c2c33;
+  --ds-accent-ink: #ffffff;
+  --ds-accent-soft: #eeede8;
+  --ds-accent-line: #d6d4cc;
+  --ds-bubble-out: #dce7fb;
+  --ds-bubble-out-ink: #0b0b0f;
+  --ds-ring: 0 0 0 3px rgba(17, 17, 20, 0.16);
+  --ds-focus: #111114;
+}
+
+:root.ds-mono[data-theme="dark"] {
+  --ds-accent: #f2f2f4;
+  --ds-accent-hover: #d9d9de;
+  --ds-accent-ink: #0b0b0f;
+  --ds-accent-soft: #24242a;
+  --ds-accent-line: #3a3a42;
+  --ds-bubble-out: #1f2c47;
+  --ds-bubble-out-ink: #f2f2f4;
+  --ds-ring: 0 0 0 3px rgba(242, 242, 244, 0.22);
+  --ds-focus: #f2f2f4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root.ds-mono:not([data-theme="light"]) {
+    --ds-accent: #f2f2f4;
+    --ds-accent-hover: #d9d9de;
+    --ds-accent-ink: #0b0b0f;
+    --ds-accent-soft: #24242a;
+    --ds-accent-line: #3a3a42;
+    --ds-bubble-out: #1f2c47;
+    --ds-bubble-out-ink: #f2f2f4;
+    --ds-ring: 0 0 0 3px rgba(242, 242, 244, 0.22);
+    --ds-focus: #f2f2f4;
+  }
+}
+
+/* ==========================================================================
    Tailwind token bridge — `bg-surface`, `text-ink-2`, `border-line`, etc.
    `inline` keeps them referencing the live variables so theme swaps are free.
    ========================================================================== */

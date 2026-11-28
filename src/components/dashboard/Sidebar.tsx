@@ -16,6 +16,7 @@ import {
   Sparkles,
   Search,
   Ticket,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -28,7 +29,7 @@ import { Menu } from '@/components/ui/Menu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Tooltip } from '@/components/ui/Tooltip';
 
-export type View = 'inbox' | 'handovers' | 'tickets' | 'team' | 'visitors' | 'reports' | 'helpdesk' | 'settings' | 'unanswered';
+export type View = 'inbox' | 'contacts' | 'handovers' | 'tickets' | 'team' | 'visitors' | 'reports' | 'helpdesk' | 'settings' | 'unanswered';
 
 interface SidebarProps {
   currentAgent: Agent | null;
@@ -163,6 +164,7 @@ export function Sidebar({
     countLabel?: string;
   }[] = [
     { view: 'inbox', label: 'Inbox', Icon: Inbox, count: counts.open, tone: 'accent', countLabel: `${counts.open} open` },
+    { view: 'contacts', label: 'Contacts', Icon: Users },
     {
       view: 'handovers',
       label: 'Handovers',

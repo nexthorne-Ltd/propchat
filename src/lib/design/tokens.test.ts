@@ -86,3 +86,44 @@ describe('dark mode blocks', () => {
     expect(darkSystem).toEqual(darkExplicit);
   });
 });
+
+/*
+ * The dashboard's mono accent (`:root.ds-mono`) overrides the accent on top of
+ * each theme, so the accent pairs must hold there as well.
+ */
+const monoLight = { ...light, ...readTokens(block(':root.ds-mono {')) };
+const monoDark = { ...darkExplicit, ...readTokens(block(':root.ds-mono[data-theme="dark"] {')) };
+const monoDarkSystem = {
+  ...darkSystem,
+  ...readTokens(block(':root.ds-mono:not([data-theme="light"]) {')),
+};
+
+const MONO_PAIRS: [string, string][] = [
+  ['ds-accent', 'ds-surface'],
+  ['ds-accent', 'ds-panel'],
+  ['ds-accent', 'ds-canvas'],
+  ['ds-accent', 'ds-accent-soft'],
+  ['ds-accent-ink', 'ds-accent'],
+  ['ds-primary-ink', 'ds-primary'],
+  ['ds-bubble-out-ink', 'ds-bubble-out'],
+];
+
+describe.each([
+  ['mono light', monoLight],
+  ['mono dark', monoDark],
+])('%s accent contrast', (_name, tokens) => {
+  it.each(MONO_PAIRS)('%s on %s meets WCAG AA (4.5:1)', (fg, bg) => {
+    const ratio = contrastRatio(resolveToken(tokens, fg), resolveToken(tokens, bg));
+    expect(ratio, `${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('focus colour is visible against the surface (3:1 for UI)', () => {
+    expect(contrastRatio(resolveToken(tokens, 'ds-focus'), resolveToken(tokens, 'ds-surface'))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('mono dark blocks', () => {
+  it('system-default mono dark is identical to the explicit one', () => {
+    expect(monoDarkSystem).toEqual(monoDark);
+  });
+});

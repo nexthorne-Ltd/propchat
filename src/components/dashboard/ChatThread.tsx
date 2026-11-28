@@ -3432,7 +3432,7 @@ export function ChatThread({
                           className={cn(
                             'text-2xs px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer shadow-2xs',
                             autoTranslateEnabled
-                              ? 'bg-accent hover:bg-accent text-white'
+                              ? 'bg-accent hover:bg-accent text-accent-ink'
                               : 'bg-surface-2 hover:bg-surface-3 text-ink-2 border border-line'
                           )}
                         >
@@ -3493,7 +3493,7 @@ export function ChatThread({
                     : isInternalMode
                     ? 'bg-warn hover:bg-warn text-ink-inv shadow-sm hover:scale-102'
                     : autoTranslateEnabled && targetLanguage !== 'en'
-                    ? 'bg-accent hover:bg-accent text-white shadow-sm hover:scale-102'
+                    ? 'bg-accent hover:bg-accent text-accent-ink shadow-sm hover:scale-102'
                     : 'bg-accent hover:bg-accent-hover text-accent-ink shadow-sm hover:scale-102'
                 )}
               >
@@ -3882,7 +3882,7 @@ export function ChatThread({
                 <button
                   type="submit"
                   disabled={isSavingAnswer || !saveAnswerQuestion.trim() || !saveAnswerContent.trim()}
-                  className="px-4 py-1.5 rounded-xl bg-accent text-white text-xs font-medium hover:bg-accent/90 transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 rounded-xl bg-accent text-accent-ink text-xs font-medium hover:bg-accent/90 transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSavingAnswer ? (
                     <>

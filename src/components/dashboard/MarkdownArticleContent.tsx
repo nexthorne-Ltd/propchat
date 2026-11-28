@@ -282,7 +282,7 @@ function CodeBlockWithCopy({ language, code }: { language: string; code: string 
           )}
         </button>
       </div>
-      <pre className="p-4 text-xs font-mono leading-relaxed overflow-x-auto selection:bg-accent selection:text-white">
+      <pre className="p-4 text-xs font-mono leading-relaxed overflow-x-auto selection:bg-accent selection:text-accent-ink">
         <code>{code}</code>
       </pre>
     </div>

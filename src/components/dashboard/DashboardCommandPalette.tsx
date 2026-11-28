@@ -21,6 +21,7 @@ const NAV: { view: View; title: string; keywords: string[]; adminOnly?: boolean 
   { view: 'inbox', title: 'Inbox', keywords: ['conversations', 'chats', 'messages'] },
   { view: 'tickets', title: 'Tickets', keywords: ['queue', 'cases'] },
   { view: 'visitors', title: 'Live visitors', keywords: ['radar', 'online'] },
+  { view: 'contacts', title: 'Contacts', keywords: ['email', 'gmail', 'customers', 'people', 'leads', 'export', 'csv'] },
   { view: 'reports', title: 'Analytics', keywords: ['reports', 'stats', 'csat'], adminOnly: true },
   { view: 'helpdesk', title: 'Help Desk', keywords: ['articles', 'help center', 'knowledge base'] },
   { view: 'settings', title: 'Settings', keywords: ['preferences', 'configuration'] },

@@ -10,6 +10,7 @@ import { ConversationList } from '@/components/dashboard/ConversationList';
 import { ChatThread } from '@/components/dashboard/ChatThread';
 import { VisitorDetailsSidebar } from '@/components/dashboard/VisitorDetailsSidebar';
 import { InboxViewsPanel } from '@/components/dashboard/InboxViewsPanel';
+import { ContactsView } from '@/components/dashboard/ContactsView';
 import { INBOX_SEARCH_EVENT, countOpenByView, type InboxStatus, type InboxView } from '@/lib/inbox-views';
 import { getOpenUnansweredCountAction } from '@/app/actions/unanswered';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -24,7 +25,7 @@ import { handoverHandled, isWaitingForPerson, pendingHandoverIn } from '@/lib/in
 import { buildWelcomeMessage } from '@/lib/ai/opening-menu';
 import { userError } from '@/lib/errors/user-error';
 import type { SectionId } from '@/components/dashboard/SettingsHub';
-import { BarChart2, BookOpen, Inbox, MessagesSquare, Radio, Settings, Smartphone, ShieldAlert, LogOut, Sparkles, Ticket, HelpCircle, Hand } from 'lucide-react';
+import { BarChart2, BookOpen, Inbox, Users, MessagesSquare, Radio, Settings, Smartphone, ShieldAlert, LogOut, Sparkles, Ticket, HelpCircle, Hand } from 'lucide-react';
 import { exitSuperAdminWorkspaceViewAction } from '@/app/actions/platform';
 import dynamic from 'next/dynamic';
 import { LoadingState } from '@/components/ui/States';
@@ -85,6 +86,12 @@ export default function DashboardPage() {
   const [viewsPanelOpen, setViewsPanelOpen] = useState(
     () => typeof window === 'undefined' || localStorage.getItem('zentry.inboxPanel') !== 'closed'
   );
+  // The dashboard's neutral (black/white) accent. On <html>, not on this
+  // page's root, so menus, modals and the palette portaled to <body> match.
+  useEffect(() => {
+    document.documentElement.classList.add('ds-mono');
+    return () => document.documentElement.classList.remove('ds-mono');
+  }, []);
   const toggleViewsPanel = useCallback(() => {
     setViewsPanelOpen((open) => {
       localStorage.setItem('zentry.inboxPanel', open ? 'closed' : 'open');
@@ -1852,7 +1859,7 @@ export default function DashboardPage() {
     <div className="flex flex-col h-[var(--app-vvh,100dvh)] w-screen overflow-hidden bg-canvas md:bg-shell relative">
       {/* Super Admin Switch Banner */}
       {isViewingAsSuperAdmin && (
-        <div className="bg-accent text-white px-6 py-2.5 text-xs font-semibold flex items-center justify-between shadow-md z-50 shrink-0">
+        <div className="bg-accent text-accent-ink px-6 py-2.5 text-xs font-semibold flex items-center justify-between shadow-md z-50 shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="flex h-2 w-2 rounded-full bg-warn animate-ping" />
             <ShieldAlert className="w-4 h-4 text-warn" />
@@ -1864,7 +1871,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/admin"
-              className="px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-colors"
+              className="px-3 py-1 rounded-lg bg-accent-ink/20 hover:bg-accent-ink/30 text-accent-ink text-xs font-bold transition-colors"
             >
               Super Admin Area
             </Link>
@@ -2152,6 +2159,16 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {activeView === 'contacts' && currentWorkspace && (
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
+          <ContactsView
+            supabase={supabase}
+            workspaceId={currentWorkspace.id}
+            onOpenConversation={(id) => void openLinkedConversation(id)}
+          />
+        </div>
+      )}
+
       {activeView === 'visitors' && (
         <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-panel md:shadow-xs">
           <LiveVisitorsRadar
@@ -2272,6 +2289,7 @@ export default function DashboardPage() {
           {(
             [
               ['inbox', 'Inbox', Inbox, true],
+              ['contacts', 'Contacts', Users, true],
               ['handovers', 'Waiting', Hand, true],
               ['tickets', 'Tickets', Ticket, true],
               ['team', 'Team', MessagesSquare, true],
