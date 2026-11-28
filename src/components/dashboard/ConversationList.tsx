@@ -35,6 +35,7 @@ import {
 } from '@/types/database';
 import { formatTimeAgo, cn, stripMarkdown, isGreetingMessage } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
+import { ProfileIcon } from '@/components/ui/ProfileIcon';
 import { ChannelBadge } from '@/components/ui/ChannelBadge';
 import { CountryFlag } from '@/components/ui/BrandIcon';
 import { parseLocation } from '@/lib/visitor-meta';
@@ -371,7 +372,7 @@ const ConversationItem = memo(function ConversationItem({
 
       {/* One quiet grey initial for every row: a wall of differently
           coloured circles pulled the eye away from names and messages. */}
-      <Avatar name={name} seed={conv.visitor_id} size="sm" online={online} muted className="shrink-0 mt-0.5" />
+      <ProfileIcon size="sm" online={online} className="mt-0.5" />
 
       {/* Content */}
       <div className="flex-1 min-w-0">

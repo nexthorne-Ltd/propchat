@@ -19,7 +19,7 @@ import {
   Workspace,
 } from '@/types/database';
 import { formatTimeAgo, cn } from '@/lib/utils';
-import { Avatar } from '@/components/ui/Avatar';
+import { ProfileIcon } from '@/components/ui/ProfileIcon';
 import {
   BrowserIcon,
   CountryFlag,
@@ -338,14 +338,7 @@ export function VisitorDetailsSidebar({
           </button>
         )}
 
-        <Avatar
-          name={displayName}
-          seed={visitorId}
-          size="lg"
-          muted={!liveVisitor.name && !liveVisitor.email}
-          online={isOnline}
-          className="rounded-full"
-        />
+        <ProfileIcon size="lg" online={isOnline} />
         <h2 className="mt-3 text-md font-semibold tracking-tight text-ink">
           {displayName}
         </h2>

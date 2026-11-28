@@ -57,6 +57,7 @@ import { formatTime, formatTimeAgo, cn, isGreetingMessage } from '@/lib/utils';
 import { ConversationTicketBar } from '@/components/tickets/ConversationTicketBar';
 import { sound } from '@/lib/sound';
 import { Avatar } from '@/components/ui/Avatar';
+import { ProfileIcon } from '@/components/ui/ProfileIcon';
 import { Menu } from '@/components/ui/Menu';
 import { ChannelBadge } from '@/components/ui/ChannelBadge';
 import { ConversationEvent } from '@/components/ui/ConversationEvent';
@@ -1762,12 +1763,7 @@ export function ChatThread({
         )}
       >
         {!isAgent && (
-          <Avatar
-            name={isGreeting ? 'Bot' : isAI ? 'AI' : displayName}
-            seed={isGreeting ? 'zen-try-bot' : isAI ? 'zen-try-ai' : conversation.visitor_id}
-            size="xs"
-            className="mt-auto mb-1"
-          />
+          <ProfileIcon size="xs" kind={isGreeting || isAI ? 'bot' : 'person'} className="mt-auto mb-1" />
         )}
 
         <div
@@ -2253,14 +2249,7 @@ export function ChatThread({
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <Avatar
-            name={displayName}
-            seed={conversation.visitor_id}
-            size="sm"
-            online={isOnline}
-            muted={!visitor?.name && !visitor?.email}
-            className="shrink-0"
-          />
+          <ProfileIcon size="sm" online={isOnline} />
           {/* Name on its own line, details under it: sharing one line made the
               name the first thing to be squeezed down to an ellipsis. */}
           <div className="flex flex-col min-w-0 flex-1 overflow-hidden">
