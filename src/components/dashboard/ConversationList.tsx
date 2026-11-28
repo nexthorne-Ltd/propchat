@@ -328,17 +328,14 @@ const ConversationItem = memo(function ConversationItem({
       // so the selected row is the one thing in the list that carries colour.
       className={cn(
         'w-full text-left px-3 py-3 rounded-lg transition-colors duration-150 flex items-start gap-3 relative border cursor-pointer group select-none',
-        isSelected || isChecked
+        // Rows sit flat on the list; the open one is lifted as a white card.
+        isChecked
           ? 'bg-accent-soft border-accent-line'
-          : 'bg-surface border-transparent hover:bg-surface-2 hover:border-line'
+          : isSelected
+          ? 'bg-surface border-line shadow-sm'
+          : 'bg-transparent border-transparent hover:bg-surface-3/60'
       )}
     >
-      {isSelected && (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
-        />
-      )}
 
       {/* Bulk Checkbox: always shown in selection mode; on desktop it also
           appears on hover. On touch screens that hover slot only wasted
@@ -1276,7 +1273,7 @@ export function ConversationList({
       <div
         ref={listContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overscroll-contain px-2.5 md:px-2 py-2.5 md:py-2 space-y-2 md:space-y-1.5 scrollbar-thin relative z-0"
+        className="flex-1 overflow-y-auto overscroll-contain px-2.5 md:px-2 py-2.5 md:py-2 space-y-1 scrollbar-thin relative z-0 bg-canvas"
       >
         {loading ? (
           <ConversationListSkeleton />

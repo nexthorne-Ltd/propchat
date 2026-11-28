@@ -1969,11 +1969,12 @@ export default function DashboardPage() {
           {activeConversation ? (
             <div
               className={cn(
-                'flex-1 min-w-0 flex overflow-hidden',
-                PANEL,
+                'flex-1 min-w-0 flex overflow-hidden md:gap-2',
                 selectedConversationId ? 'flex w-full' : 'hidden md:flex'
               )}
             >
+              {/* The thread and the customer's details are two cards side by side. */}
+              <div className={cn('flex-1 min-w-0 flex', PANEL)}>
               <ChatThread
                 conversation={activeConversation}
                 messages={messages}
@@ -2075,8 +2076,10 @@ export default function DashboardPage() {
                   }
                 }}
               />
+              </div>
 
               {isDetailsSidebarOpen && (
+                <div className={cn('hidden xl:flex shrink-0', PANEL)}>
                 <VisitorDetailsSidebar
                   visitor={activeConversation.visitor}
                   conversation={activeConversation}
@@ -2086,6 +2089,7 @@ export default function DashboardPage() {
                   onUpdateTags={handleUpdateTags}
                   onClose={() => setIsDetailsSidebarOpen(false)}
                 />
+                </div>
               )}
             </div>
           ) : (
