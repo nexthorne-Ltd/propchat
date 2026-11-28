@@ -53,6 +53,7 @@ import { CsatSettingsCard } from './CsatSettingsCard';
 import { KnowledgeIndexCard } from './KnowledgeIndexCard';
 import { TagsSettings } from './TagsSettings';
 import { PrechatSettings } from './PrechatSettings';
+import { GuidedFlowSettings } from './GuidedFlowSettings';
 import { TicketFieldsSettings } from './TicketFieldsSettings';
 import { WebhooksSettings } from './WebhooksSettings';
 import { ApiKeysPanel } from './ApiKeysPanel';
@@ -450,6 +451,8 @@ function Page({
       return admin('widget');
     case 'widget:prechat':
       return <PrechatSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
+    case 'widget:guided':
+      return <GuidedFlowSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
 
     case 'tickets:views':
       return <LinkCard title="Saved views" description="Create, edit and share views from the Tickets screen, where you can see the filters working on real tickets." actionLabel="Open tickets" onClick={() => onNavigate?.('tickets')} />;

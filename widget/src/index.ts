@@ -8,6 +8,20 @@ import { isChatFirstDesign, isHexColor, isWidgetColorMode, isWidgetDesign, launc
 import { formatMarkdownToHtml } from '../../src/lib/widget/article-markdown';
 import { DEFAULT_BRAND_COLOR } from '../../src/lib/brand';
 import { OPENING_MENU, OPENING_MENU_QUESTION } from '../../src/lib/ai/opening-menu';
+import {
+  DEFAULT_GUIDED_FLOW,
+  GUIDED_LIMITS,
+  guidedAnswer,
+  guidedBack,
+  guidedFlowRuns,
+  guidedMetaOf,
+  guidedResume,
+  guidedStart,
+  guidedStep,
+  normalizeGuidedFlow,
+  type GuidedFlow,
+  type GuidedState,
+} from '../../src/lib/widget/guided-flow';
 
 // The bare domain answers every request with a 308 to www. A script follows
 // it, but the CORS preflight of an API call does not, so embeds loading
@@ -178,6 +192,18 @@ class ZentryWidget {
   private isPreChatCompleted: boolean = false;
   /** Settings → Chat widget → Pre-chat form; defaults until the config arrives. */
   private prechat: PrechatConfig = normalizePrechat(undefined);
+  /**
+   * Settings → Chat widget → Guided questions. Off until the config arrives,
+   * so a slow config never starts a flow the workspace switched off.
+   */
+  private guidedFlow: GuidedFlow = { ...DEFAULT_GUIDED_FLOW, enabled: false };
+  /**
+   * Where the visitor is in the flow when it differs from what the saved
+   * answers say: after "Previous step" or "Start over", and while an answer
+   * is being saved. Tied to one conversation.
+   */
+  private guidedLocal: { convId: string; state: GuidedState | null } | null = null;
+  private guidedBusy = false;
   private csatRated: boolean = false;
   private pendingAttachment: { file: File; previewUrl: string } | null = null;
   private netBannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -500,6 +526,7 @@ class ZentryWidget {
           this.config.colorMode = data.navbar_trigger_config.widget_color_mode;
         }
         this.prechat = normalizePrechat(data.navbar_trigger_config?.prechat);
+        this.guidedFlow = normalizeGuidedFlow(data.navbar_trigger_config?.guided_flow);
         this.applyPrechatConfig();
         if (data.greeting_title) this.config.greetingTitle = data.greeting_title;
         if (typeof data.show_help_tab === 'boolean') {
@@ -1969,6 +1996,10 @@ class ZentryWidget {
 
     // Every visitor message gets a chance at an AI reply. The route decides
     // whether the assistant is on for this conversation, and skips it when not.
+    this.requestBotReply(convId, data?.id);
+  }
+
+  private requestBotReply(convId: string, messageId: string | undefined) {
     if (this.config.workspaceId) {
       // Show the typing indicator only if the reply takes a moment, so a
       // skipped (human-handled) conversation does not flash it.
@@ -1976,7 +2007,7 @@ class ZentryWidget {
       const body = JSON.stringify({
         conversation_id: convId,
         workspace_id: this.config.workspaceId,
-        message_id: data?.id,
+        message_id: messageId,
       });
       const ask = (base: string) =>
         fetch(`${base}/api/ai/auto-respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
@@ -4067,6 +4098,107 @@ class ZentryWidget {
         color: var(--w-on-brand);
         font-size: 13px;
         font-weight: 600;
+      }
+
+      /* ── Guided questions ───────────────────────────────────────────── */
+
+      .chatify-guided {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 2px 0 8px;
+        width: 92%;
+        align-self: flex-start;
+        box-sizing: border-box;
+        margin-right: auto;
+        animation: w-bubble-in .25s var(--w-ease-out) both;
+      }
+      .chatify-guided-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .chatify-guided-option {
+        min-height: 40px;
+        padding: 8px 10px;
+        border: 1.5px solid var(--w-line);
+        border-radius: 12px;
+        background: var(--w-surface);
+        color: var(--w-ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.3;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color .14s ease, background .14s ease, color .14s ease, transform .12s ease;
+      }
+      .chatify-guided-option:hover {
+        border-color: var(--w-brand);
+        color: var(--w-brand);
+        transform: translateY(-1px);
+      }
+      .chatify-guided-option:active { transform: translateY(0); }
+      .chatify-guided-option:focus-visible,
+      .chatify-guided-control:focus-visible,
+      .chatify-guided-send:focus-visible,
+      .chatify-guided-input input:focus-visible {
+        outline: 2px solid var(--w-brand);
+        outline-offset: 2px;
+      }
+      .chatify-guided-input {
+        display: flex;
+        gap: 6px;
+      }
+      .chatify-guided-input input {
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 12px;
+        border: 1.5px solid var(--w-line);
+        border-radius: 12px;
+        background: var(--w-surface);
+        color: var(--w-ink);
+        font: inherit;
+        font-size: 14px;
+      }
+      .chatify-guided-send {
+        height: 40px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 12px;
+        background: var(--w-brand);
+        color: var(--w-on-brand);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chatify-guided-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chatify-guided-control {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 30px;
+        padding: 4px 11px;
+        border: 1px solid var(--w-line);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--w-ink-2);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .chatify-guided-control:hover { color: var(--w-ink); border-color: var(--w-ink-2); }
+      .chatify-footer.is-guided { opacity: .6; }
+      .chatify-footer.is-guided .chatify-textarea { cursor: not-allowed; }
+      @media (max-width: 360px) {
+        .chatify-guided-options { grid-template-columns: minmax(0, 1fr); }
       }
 
       /* ── Quick Reply Chips ──────────────────────────────────────────── */
@@ -6375,9 +6507,13 @@ class ZentryWidget {
       // The opening menu (src/lib/ai/sales.ts): the bot reads a button, or a
       // typed "1", "2" or "3", from these exact lines.
       let welcomeContent = `${welcomeLine} 👋\n${OPENING_MENU_QUESTION}\n${OPENING_MENU.map((o, i) => `${i + 1}. ${o.value}`).join('\n')}`;
+      // With guided questions on, they are the menu: the greeting is just the
+      // greeting, and the first question follows it (renderGuidedStep).
+      const guidedOn = guidedFlowRuns(this.guidedFlow) && !this.legacyData;
+      if (guidedOn) welcomeContent = `${welcomeLine} 👋`;
       // The firm's current offer, coupon and cheapest plan, when it has
       // them (/api/widget/opening); the menu above otherwise.
-      try {
+      if (!guidedOn) try {
         const res = await fetch(`${(this.config.apiUrl || DEFAULT_API_URL).replace(/\/$/, '')}/api/widget/opening`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -6467,6 +6603,9 @@ class ZentryWidget {
     const body = this.shadow?.getElementById('chatifyBody');
     if (!body || !this.isPreChatCompleted) return;
 
+    const guidedState = this.currentGuidedState();
+    this.syncGuidedComposer(Boolean(guidedState));
+
     // Built off-screen; commitMessages puts it on screen only if it changed.
     const stage = document.createElement('div');
 
@@ -6489,9 +6628,18 @@ class ZentryWidget {
     // after 2.4 s whether or not anyone had picked the chat up.
     let announcedAgent: string | null = null;
 
+    // Guided questions: the question in progress, and whether this
+    // conversation used them (then the welcome's menu buttons stay away).
+    const guidedUsed = Boolean(guidedState) || this.messages.some((m) => guidedMetaOf(m));
+
     this.messages.forEach((msg) => {
       // Security: never render internal notes to visitor!
       if (msg.is_internal) return;
+
+      // A guided answer is shown under the question it answered; the
+      // question is not a stored message, it travels in metadata.guided.
+      const guided = msg.sender_type === 'visitor' ? guidedMetaOf(msg) : null;
+      if (guided) stage.appendChild(this.guidedBotRow(guided.question));
 
       const isHandover = this.isHandoverMessage(msg);
 
@@ -6611,6 +6759,9 @@ class ZentryWidget {
       row.appendChild(bubble);
       stage.appendChild(row);
 
+      // A branch that ends in "type your question" says so under the answer.
+      if (guided?.end === 'ask' && guided.prompt) stage.appendChild(this.guidedBotRow(guided.prompt));
+
       // Quick reply chips — shown below AI/agent bubbles when the message
       // carries them, and only until the visitor has replied (they disappear
       // automatically once the user sends anything after this message).
@@ -6619,7 +6770,7 @@ class ZentryWidget {
         // The welcome is written by fn_widget_welcome, which stores no
         // buttons: the welcome (the opening menu, or the opening offer
         // with the same buttons) gets them here.
-        if (!quickReplies?.length && msg.metadata?.is_welcome) {
+        if (!quickReplies?.length && msg.metadata?.is_welcome && !guidedUsed) {
           quickReplies = OPENING_MENU;
         }
         if (quickReplies && quickReplies.length > 0) {
@@ -6652,6 +6803,8 @@ class ZentryWidget {
         }
       }
     });
+
+    if (guidedState) this.renderGuidedStep(stage, guidedState);
 
     const isClosed = this.conversationStatus === 'closed';
     if (isClosed) {
@@ -6764,6 +6917,192 @@ class ZentryWidget {
 
     this.commitMessages(body, stage);
     this.renderRecentConversation();
+  }
+
+  // ── Guided questions (src/lib/widget/guided-flow.ts) ──────────────────
+
+  /**
+   * The question to show now, or null when the flow is not running. The
+   * saved answers decide whether it runs at all (guidedResume: never over a
+   * real conversation); a local Back / Start over only moves within it.
+   */
+  private currentGuidedState(): GuidedState | null {
+    if (this.legacyData || !this.conversationId) return null;
+    const saved = guidedResume(this.guidedFlow, this.messages);
+    const local = this.guidedLocal?.convId === this.conversationId ? this.guidedLocal : null;
+    if (local && (saved || this.messages.some((m) => m.pending && guidedMetaOf(m)))) return local.state;
+    return saved;
+  }
+
+  /** While a question is waiting for a button, the message box is closed. */
+  private syncGuidedComposer(locked: boolean) {
+    const footer = this.shadow?.getElementById('chatifyFooter');
+    const textarea = this.shadow?.getElementById('chatifyTextarea') as HTMLTextAreaElement | null;
+    if (!footer || !textarea || footer.classList.contains('is-guided') === locked) return;
+    footer.classList.toggle('is-guided', locked);
+    textarea.disabled = locked;
+    if (locked) {
+      textarea.dataset.placeholder = textarea.placeholder;
+      textarea.placeholder = 'Choose an option above';
+    } else {
+      textarea.placeholder = textarea.dataset.placeholder || 'Type a message...';
+      if (this.isOpen && this.activeTab === 'messages') setTimeout(() => textarea.focus(), 0);
+    }
+    footer.querySelectorAll('button').forEach((b) => {
+      (b as HTMLButtonElement).disabled = locked;
+    });
+  }
+
+  /** A bot-side line of the flow (a question, or the prompt at the end). Text only. */
+  private guidedBotRow(text: string): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'chatify-message-row';
+    const bubble = document.createElement('div');
+    bubble.className = 'chatify-msg-agent';
+    const p = document.createElement('div');
+    p.className = 'chatify-msg-text';
+    p.textContent = text;
+    bubble.appendChild(p);
+    row.appendChild(bubble);
+    return row;
+  }
+
+  private renderGuidedStep(stage: HTMLElement, state: GuidedState) {
+    const step = guidedStep(this.guidedFlow, state.at);
+    if (!step) return;
+    stage.appendChild(this.guidedBotRow(step.question));
+
+    const box = document.createElement('div');
+    box.className = 'chatify-guided';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', step.question);
+
+    if (step.kind === 'input' && step.input) {
+      const form = document.createElement('form');
+      form.className = 'chatify-guided-input';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = 'chatifyGuidedInput';
+      input.maxLength = GUIDED_LIMITS.inputValue;
+      input.placeholder = step.input.placeholder || step.input.label;
+      input.setAttribute('aria-label', step.input.label);
+      input.autocomplete = 'off';
+      // A re-render (a poll, a receipt) must not wipe what is being typed.
+      const typing = this.shadow?.getElementById('chatifyGuidedInput') as HTMLInputElement | null;
+      if (typing?.value) input.value = typing.value;
+      const send = document.createElement('button');
+      send.type = 'submit';
+      send.className = 'chatify-guided-send';
+      send.textContent = 'Send';
+      form.append(input, send);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const field = form.querySelector('input') as HTMLInputElement;
+        if (field.value.trim()) void this.chooseGuided(field.value);
+        else field.focus();
+      });
+      box.appendChild(form);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'chatify-guided-options';
+      step.options.forEach((o) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chatify-guided-option';
+        btn.textContent = o.label;
+        btn.addEventListener('click', () => void this.chooseGuided(o.label));
+        grid.appendChild(btn);
+      });
+      box.appendChild(grid);
+    }
+
+    if (state.trail.length || state.path.length) {
+      const controls = document.createElement('div');
+      controls.className = 'chatify-guided-controls';
+      const control = (label: string, icon: string, run: () => void) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chatify-guided-control';
+        b.innerHTML = `${icon}<span></span>`;
+        (b.querySelector('span') as HTMLElement).textContent = label;
+        b.addEventListener('click', run);
+        controls.appendChild(b);
+      };
+      if (state.trail.length) {
+        control(
+          'Previous step',
+          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>',
+          () => this.moveGuided((s) => guidedBack(s))
+        );
+      }
+      control(
+        'Start over',
+        '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><polyline points="3 3 3 9 9 9"></polyline></svg>',
+        () => this.moveGuided(() => guidedStart(this.guidedFlow))
+      );
+      box.appendChild(controls);
+    }
+    stage.appendChild(box);
+  }
+
+  private moveGuided(to: (s: GuidedState) => GuidedState | null) {
+    const current = this.currentGuidedState();
+    if (!current || !this.conversationId || this.guidedBusy) return;
+    this.guidedLocal = { convId: this.conversationId, state: to(current) };
+    this.renderMessages();
+  }
+
+  /**
+   * The visitor picked a button (or sent the short answer): saved as their
+   * own message with the question and path (fn_widget_guided_answer), so the
+   * inbox shows it. The bot is asked only when the branch ends with it.
+   */
+  private async chooseGuided(answer: string) {
+    const state = this.currentGuidedState();
+    if (!state || this.guidedBusy) return;
+    const r = guidedAnswer(this.guidedFlow, state, answer);
+    if (!r) return;
+    this.guidedBusy = true;
+    const convId = await this.ensureConversation();
+    const temp: MessageItem = {
+      id: 'temp-' + Date.now(),
+      sender_type: 'visitor',
+      content: r.content,
+      created_at: new Date().toISOString(),
+      pending: true,
+      metadata: { guided: r.meta },
+    };
+    this.messages.push(temp);
+    this.guidedLocal = { convId, state: r.state };
+    this.renderMessages();
+
+    let saved: MessageItem | null = null;
+    try {
+      saved = await this.widgetRpc<MessageItem>('fn_widget_guided_answer', {
+        p_conversation_id: convId,
+        p_content: r.content,
+        p_guided: r.meta,
+      });
+    } catch (e) {
+      console.error('[Zen-try] Guided answer not saved:', ZentryWidget.errorText(e));
+    }
+    this.guidedBusy = false;
+
+    const idx = this.messages.findIndex((m) => m.id === temp.id);
+    if (!saved) {
+      // Back to the same question, so the visitor can try again.
+      if (idx !== -1) this.messages.splice(idx, 1);
+      this.guidedLocal = { convId, state };
+      this.renderMessages();
+      return;
+    }
+    if (idx !== -1) {
+      if (this.messages.some((m) => m.id === saved!.id)) this.messages.splice(idx, 1);
+      else this.messages[idx] = saved;
+    }
+    this.renderMessages();
+
+    if (r.meta.end === 'bot' || r.meta.end === 'human') this.requestBotReply(convId, saved.id);
   }
 
   private lastMessagesHtml = '';

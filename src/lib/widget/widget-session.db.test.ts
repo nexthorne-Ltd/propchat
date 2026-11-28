@@ -221,6 +221,43 @@ describe.skipIf(!hasDatabase)('widget visitor sessions (database)', () => {
       ).toMatch(/conversation_not_found/);
     });
 
+    it('guided answers are visitor messages with their path, and the last one names the ticket', async () => {
+      const ws = await createWorkspace(db());
+      const token = await widgetToken(db(), ws.id, ws.visitorId);
+      const [{ c }] = await db().as<{ c: { id: string } }>(anon, 'SELECT fn_widget_start_conversation($1, $2, true) AS c', [ws.visitorId, token]);
+      const answer = (content: string, guided: unknown, visitorId = ws.visitorId, tok = token) =>
+        db().as<{ m: { sender_type: string; metadata: { guided?: unknown } } }>(
+          anon,
+          'SELECT fn_widget_guided_answer($1, $2, $3, $4, $5) AS m',
+          [visitorId, tok, c.id, content, JSON.stringify(guided)]
+        );
+      const first = { step: 'bought', question: 'Have you bought a challenge?', next: 'topic', end: null, path: [{ s: 'bought', q: 'Have you bought a challenge?', a: 'Not yet' }] };
+      const [{ m }] = await answer('Not yet', first);
+      expect(m.sender_type).toBe('visitor');
+      expect(m.metadata.guided).toEqual(first);
+      expect((await ticketOf(db(), c.id)).subject).toBe('Not yet');
+
+      const last = {
+        step: 'topic',
+        question: 'What can we help you with?',
+        next: null,
+        end: 'bot',
+        path: [...first.path, { s: 'topic', q: 'What can we help you with?', a: 'Trading rules' }],
+      };
+      await answer('Trading rules', last);
+      expect((await ticketOf(db(), c.id)).subject).toBe('Not yet › Trading rules');
+      const { messages } = await messagesOf(ws, c.id);
+      expect(messages.map((x) => (x.metadata as { guided?: { step: string } }).guided?.step)).toEqual(['bought', 'topic']);
+
+      expect(await db().rejects(anon, 'SELECT fn_widget_guided_answer($1, $2, $3, $4, $5)', [ws.visitorId, token, c.id, 'x', '"text"'])).toMatch(/guided_invalid/);
+      expect(await db().rejects(anon, 'SELECT fn_widget_guided_answer($1, $2, $3, $4, $5)', [ws.visitorId, token, c.id, ' ', JSON.stringify(first)])).toMatch(/message_empty/);
+      const other = await createVisitor(db(), ws.id, 'Intruder');
+      const otherToken = await widgetToken(db(), ws.id, other);
+      expect(
+        await db().rejects(anon, 'SELECT fn_widget_guided_answer($1, $2, $3, $4, $5)', [other, otherToken, c.id, 'Not yet', JSON.stringify(first)])
+      ).toMatch(/conversation_not_found/);
+    });
+
     it('the greeting is written once, on an empty conversation only', async () => {
       const ws = await createWorkspace(db());
       const token = await widgetToken(db(), ws.id, ws.visitorId);

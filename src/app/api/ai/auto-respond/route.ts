@@ -36,6 +36,7 @@ import { checkWorkspaceFeature, checkWorkspaceLimit, incrementWorkspaceUsage } f
 import { recordPolicyOutcome } from '@/lib/ai/learning/policy';
 import { looksLikeImageUrl, messageWithImage, readScreenshot, type ImageReading } from '@/lib/ai/vision';
 import { isOpeningMenu } from '@/lib/ai/sales';
+import { guidedContextFor, guidedMetaOf } from '@/lib/widget/guided-flow';
 
 export const maxDuration = 60;
 
@@ -307,6 +308,18 @@ export async function POST(req: NextRequest) {
     const currentVisitorMsgId: string = visitorMsg.id;
     targetVisitorMsgId = currentVisitorMsgId;
 
+    // The widget's guided questions (src/lib/widget/guided-flow.ts): every
+    // button is a visitor message, and trg_request_ai_reply asks about each.
+    // The bot answers only the one that ends the flow with "the bot answers"
+    // or "a person"; on the others, and on a "type your question" ending, it
+    // waits. Afterwards the chosen path travels with the visitor's words.
+    const ownGuided = guidedMetaOf(visitorMsg);
+    if (ownGuided && ownGuided.end !== 'bot' && ownGuided.end !== 'human') {
+      return skip('guided_step', 'An answer in the guided questions; the bot waits for the end', currentVisitorMsgId);
+    }
+    const guided = guidedContextFor(msgs, visitorMsg);
+    const visitorWords: string = guided?.text ?? ((visitorMsg.content as string) || '');
+
     // Idempotency Guard 1: In-flight duplicate prevention
     if (inFlightMessages.has(currentVisitorMsgId)) {
       return json({ replied: false, reason: `Auto-response already in progress for message ${currentVisitorMsgId}` });
@@ -398,7 +411,7 @@ export async function POST(req: NextRequest) {
     const controlVersion: number | null =
       typeof conv.ai_control_version === 'number' ? conv.ai_control_version : null;
 
-    const isAskingForHuman = asksForHuman(visitorMsg.content);
+    const isAskingForHuman = Boolean(guided?.wantsHuman) || asksForHuman(visitorWords);
 
     console.log('[Auto-Respond Step 2] Bot control check:', {
       bot_enabled: aiSettings?.enabled !== false && aiSettings?.auto_response_enabled !== false,
@@ -443,14 +456,16 @@ export async function POST(req: NextRequest) {
         ? { lastReply: String(lastHumanReply.content || ''), at: lastHumanReply.created_at as string }
         : null;
 
+    // Guided answers ("Not yet", "2-Step") mean little on their own; the
+    // path is already in visitorWords.
     const burstContext = msgs
-      .filter((m) => isVisitorLine(m) && m.id !== targetVisitorMsgId && Date.parse(m.created_at) <= Date.parse(visitorMsg.created_at))
+      .filter((m) => isVisitorLine(m) && !guidedMetaOf(m) && m.id !== targetVisitorMsgId && Date.parse(m.created_at) <= Date.parse(visitorMsg.created_at))
       .slice(-3)
       .map((m) => m.content as string)
       .reverse();
 
     const earlier = msgs
-      .filter((m) => isVisitorLine(m) && m.id !== targetVisitorMsgId && !burstContext.includes(m.content as string))
+      .filter((m) => isVisitorLine(m) && !guidedMetaOf(m) && m.id !== targetVisitorMsgId && !burstContext.includes(m.content as string))
       .map((m) => m.content as string)
       .reverse();
 
@@ -470,6 +485,7 @@ export async function POST(req: NextRequest) {
           // (sales.ts); the pipeline does not count it as an earlier reply.
           (!m.metadata?.is_welcome || isOpeningMenu(m.content)) &&
           !m.metadata?.system_event &&
+          !guidedMetaOf(m) &&
           ['visitor', 'agent', 'ai'].includes(m.sender_type) &&
           typeof m.content === 'string' &&
           m.content.trim()
@@ -555,7 +571,7 @@ export async function POST(req: NextRequest) {
       });
 
       const convId = conversation_id;
-      const visitorText = messageWithImage(visitorMsg.content as string, imageReading);
+      const visitorText = messageWithImage(visitorWords, imageReading);
       const builtIn = () =>
         generateHelpDeskResponseWithHandover({
           workspaceId: workspace_id,
