@@ -226,6 +226,7 @@ export function HelpArticle({ initial, workspaceKey }: { initial: HelpArticleIni
         workspace={workspace}
         onHome={goHome}
         onSearch={goSearch}
+        showChat={theme.show_chat}
         leading={
           <button
             type="button"
@@ -464,7 +465,7 @@ export function HelpArticle({ initial, workspaceKey }: { initial: HelpArticleIni
             </section>
           )}
 
-          {theme.show_contact && (
+          {theme.show_chat && theme.show_contact && (
             <section className="hc-card mt-10 p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <span className="hc-icon w-10 h-10">
                 <MessageCircle className="w-5 h-5" />
@@ -505,7 +506,7 @@ export function HelpArticle({ initial, workspaceKey }: { initial: HelpArticleIni
       </div>
 
       <HelpFooter workspace={workspace} />
-      <HelpWidget workspace={workspace} color={theme.colors.accent} />
+      {theme.show_chat && <HelpWidget workspace={workspace} color={theme.colors.accent} />}
     </HelpThemeRoot>
   );
 }

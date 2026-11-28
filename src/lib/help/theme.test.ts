@@ -139,3 +139,11 @@ describe('page output', () => {
     expect(href).toContain('family=Lora');
   });
 });
+
+describe('chat on the help center', () => {
+  it('is on unless the owner switched it off', () => {
+    expect(resolveHelpTheme({}).show_chat).toBe(true);
+    expect(resolveHelpTheme({ show_chat: false }).show_chat).toBe(false);
+    expect(cleanHelpTheme({ show_chat: 'no' }).show_chat).toBe(true);
+  });
+});

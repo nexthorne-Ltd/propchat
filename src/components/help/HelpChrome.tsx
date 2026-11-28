@@ -145,13 +145,15 @@ interface HelpHeaderProps {
   onHome: () => void;
   /** Shows a search button (pages without the hero search). */
   onSearch?: () => void;
+  /** False when the owner switched chat off for the help center. */
+  showChat?: boolean;
 }
 
 /**
  * Top bar: brand, configured links, and a chat button. Colours come from the
  * design (.hc-header in HelpTheme.tsx), so it works on a dark or a light bar.
  */
-export function HelpHeader({ workspace, leading, trailing, onHome, onSearch }: HelpHeaderProps) {
+export function HelpHeader({ workspace, leading, trailing, onHome, onSearch, showChat = true }: HelpHeaderProps) {
   useHelpFavicon(workspace);
   const title = helpTitleOf(workspace);
   const logo = logoOf(workspace);
@@ -229,10 +231,12 @@ export function HelpHeader({ workspace, leading, trailing, onHome, onSearch }: H
             </a>
           )}
 
-          <button type="button" onClick={openChat} className="hc-btn h-9 px-3.5 text-ui ml-1 cursor-pointer">
-            <MessageCircle className="w-4 h-4" />
-            <span className="hidden sm:inline">Contact us</span>
-          </button>
+          {showChat && (
+            <button type="button" onClick={openChat} className="hc-btn h-9 px-3.5 text-ui ml-1 cursor-pointer">
+              <MessageCircle className="w-4 h-4" />
+              <span className="hidden sm:inline">Contact us</span>
+            </button>
+          )}
         </nav>
       </div>
     </header>

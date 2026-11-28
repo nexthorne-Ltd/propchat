@@ -364,8 +364,16 @@ export function HelpCenterDesigner({
                 {theme.show_popular && (
                   <TextField label="Popular title" value={theme.popular_title} max={60} onChange={(v) => set('popular_title', v)} />
                 )}
-                <Toggle label="Contact card" hint="A “still need help?” card that opens the chat." checked={theme.show_contact} onChange={(v) => set('show_contact', v)} />
-                {theme.show_contact && (
+                <Toggle
+                  label="Chat on the help center"
+                  hint="The chat bubble, the Contact us button and every “ask our team” button. Off shows articles only."
+                  checked={theme.show_chat}
+                  onChange={(v) => set('show_chat', v)}
+                />
+                {theme.show_chat && (
+                  <Toggle label="Contact card" hint="A “still need help?” card that opens the chat." checked={theme.show_contact} onChange={(v) => set('show_contact', v)} />
+                )}
+                {theme.show_chat && theme.show_contact && (
                   <>
                     <TextField label="Contact heading" value={theme.contact_heading} max={80} onChange={(v) => set('contact_heading', v)} />
                     <TextField label="Contact text" value={theme.contact_text} max={240} onChange={(v) => set('contact_text', v)} />

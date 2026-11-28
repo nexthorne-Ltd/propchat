@@ -310,7 +310,7 @@ function PublicHelpCenterContent({ initial, workspaceKey }: { initial: HelpSite 
 
   return (
     <HelpThemeRoot theme={theme}>
-      <HelpHeader workspace={workspace} onHome={() => setOpenCollection(null)} />
+      <HelpHeader workspace={workspace} onHome={() => setOpenCollection(null)} showChat={theme.show_chat} />
 
       {/* Inside a collection the hero shrinks to the search box, so the articles are in view. */}
       <section
@@ -379,9 +379,10 @@ function PublicHelpCenterContent({ initial, workspaceKey }: { initial: HelpSite 
 
       <main className="flex-1 w-full mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-12">
         {totalPublished === 0 ? (
-          <ComingSoon title={title} websiteUrl={workspace.website_url} />
+          <ComingSoon title={title} websiteUrl={workspace.website_url} showChat={theme.show_chat} />
         ) : query.trim() ? (
           <SearchResults
+            showChat={theme.show_chat}
             query={query}
             results={results}
             activeIndex={activeIndex}
@@ -448,11 +449,11 @@ function PublicHelpCenterContent({ initial, workspaceKey }: { initial: HelpSite 
           </div>
         )}
 
-        {!query.trim() && theme.show_contact && totalPublished > 0 && <ContactCard theme={theme} />}
+        {!query.trim() && theme.show_chat && theme.show_contact && totalPublished > 0 && <ContactCard theme={theme} />}
       </main>
 
       <HelpFooter workspace={workspace} />
-      <HelpWidget workspace={workspace} color={theme.colors.accent} />
+      {theme.show_chat && <HelpWidget workspace={workspace} color={theme.colors.accent} />}
     </HelpThemeRoot>
   );
 }
@@ -498,7 +499,7 @@ interface Collection {
   articles: ListArticle[];
 }
 
-function ComingSoon({ title, websiteUrl }: { title: string; websiteUrl?: string | null }) {
+function ComingSoon({ title, websiteUrl, showChat }: { title: string; websiteUrl?: string | null; showChat: boolean }) {
   return (
     <div className="max-w-xl mx-auto py-12 sm:py-16 text-center space-y-6">
       <span className="hc-icon w-16 h-16 mx-auto">
@@ -511,10 +512,12 @@ function ComingSoon({ title, websiteUrl }: { title: string; websiteUrl?: string 
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <button type="button" onClick={openChat} className="hc-btn h-10 px-5 text-ui cursor-pointer">
-          <MessageCircle className="w-4 h-4" />
-          Chat with our team
-        </button>
+        {showChat && (
+          <button type="button" onClick={openChat} className="hc-btn h-10 px-5 text-ui cursor-pointer">
+            <MessageCircle className="w-4 h-4" />
+            Chat with our team
+          </button>
+        )}
         {websiteUrl && (
           <a
             href={websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`}
@@ -785,6 +788,7 @@ function CollectionView({
 /* ── Search ───────────────────────────────────────────────────────────── */
 
 function SearchResults({
+  showChat,
   query,
   results,
   activeIndex,
@@ -793,6 +797,7 @@ function SearchResults({
   href,
   collectionOf,
 }: {
+  showChat: boolean;
   query: string;
   results: ListArticle[];
   activeIndex: number;
@@ -808,11 +813,15 @@ function SearchResults({
           <Search className="w-6 h-6" />
         </span>
         <h2 className="text-md font-semibold">No results for “{query}”</h2>
-        <p className="text-ui hc-muted max-w-sm mx-auto">Try a shorter or different word, or ask our team directly.</p>
-        <button type="button" onClick={openChat} className="hc-btn h-10 px-5 text-ui cursor-pointer">
-          <MessageCircle className="w-4 h-4" />
-          Ask our team
-        </button>
+        <p className="text-ui hc-muted max-w-sm mx-auto">
+          {showChat ? 'Try a shorter or different word, or ask our team directly.' : 'Try a shorter or different word.'}
+        </p>
+        {showChat && (
+          <button type="button" onClick={openChat} className="hc-btn h-10 px-5 text-ui cursor-pointer">
+            <MessageCircle className="w-4 h-4" />
+            Ask our team
+          </button>
+        )}
       </div>
     );
   }

@@ -60,6 +60,8 @@ export interface HelpTheme {
   show_layout_switcher: boolean;
   show_collection_numbers: boolean;
   show_article_counts: boolean;
+  /** The chat widget and every "talk to us" button. Off = articles only. */
+  show_chat: boolean;
   show_contact: boolean;
   contact_heading: string;
   contact_text: string;
@@ -110,6 +112,7 @@ const BASE: HelpTheme = {
   show_layout_switcher: true,
   show_collection_numbers: false,
   show_article_counts: true,
+  show_chat: true,
   show_contact: true,
   contact_heading: 'Still need help?',
   contact_text: "Can't find what you're looking for? Our team usually replies within minutes.",
@@ -340,6 +343,7 @@ export function cleanHelpTheme(raw: unknown): Partial<HelpTheme> {
     show_layout_switcher: bool(r.show_layout_switcher, BASE.show_layout_switcher),
     show_collection_numbers: bool(r.show_collection_numbers, BASE.show_collection_numbers),
     show_article_counts: bool(r.show_article_counts, BASE.show_article_counts),
+    show_chat: bool(r.show_chat, BASE.show_chat),
     show_contact: bool(r.show_contact, BASE.show_contact),
     contact_heading: text(r.contact_heading, 80) || BASE.contact_heading,
     contact_text: text(r.contact_text, 240) || BASE.contact_text,
