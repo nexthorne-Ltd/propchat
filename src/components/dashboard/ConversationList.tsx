@@ -369,14 +369,9 @@ const ConversationItem = memo(function ConversationItem({
         </div>
       )}
 
-      <Avatar
-        name={name}
-        seed={conv.visitor_id}
-        size="md"
-        online={online}
-        muted={!conv.visitor?.name && !conv.visitor?.email}
-        className="shrink-0"
-      />
+      {/* One quiet grey initial for every row: a wall of differently
+          coloured circles pulled the eye away from names and messages. */}
+      <Avatar name={name} seed={conv.visitor_id} size="sm" online={online} muted className="shrink-0 mt-0.5" />
 
       {/* Content */}
       <div className="flex-1 min-w-0">
