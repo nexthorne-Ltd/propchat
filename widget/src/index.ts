@@ -22,6 +22,7 @@ import {
   type GuidedFlow,
   type GuidedState,
 } from '../../src/lib/widget/guided-flow';
+import { normalizeBotPersonas, personaFor, personaInitial, type BotPersona } from '../../src/lib/widget/bot-personas';
 
 // The bare domain answers every request with a 308 to www. A script follows
 // it, but the CORS preflight of an API call does not, so embeds loading
@@ -204,6 +205,10 @@ class ZentryWidget {
    */
   private guidedLocal: { convId: string; state: GuidedState | null } | null = null;
   private guidedBusy = false;
+  /** Settings → Chat widget → Bot names & avatars; empty = the brand look. */
+  private botPersonas: BotPersona[] = [];
+  /** The Messages tab shows the visitor's conversations instead of one thread. */
+  private convListOpen = false;
   private csatRated: boolean = false;
   private pendingAttachment: { file: File; previewUrl: string } | null = null;
   private netBannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -527,6 +532,7 @@ class ZentryWidget {
         }
         this.prechat = normalizePrechat(data.navbar_trigger_config?.prechat);
         this.guidedFlow = normalizeGuidedFlow(data.navbar_trigger_config?.guided_flow);
+        this.botPersonas = normalizeBotPersonas(data.navbar_trigger_config?.bot_personas);
         this.applyPrechatConfig();
         if (data.greeting_title) this.config.greetingTitle = data.greeting_title;
         if (typeof data.show_help_tab === 'boolean') {
@@ -2107,6 +2113,7 @@ class ZentryWidget {
   }
 
   private renderPreviousConversations() {
+    if (this.convListOpen) this.renderConvList();
     const card = this.shadow?.getElementById('cardPrevConvs') as HTMLElement | null;
     const list = this.shadow?.getElementById('prevConvsList') as HTMLElement | null;
     if (!card || !list) return;
@@ -2162,6 +2169,7 @@ class ZentryWidget {
     } catch {}
     this.subscribeToRealtime();
     this.switchTab('messages');
+    this.showConvList(false);
     await this.loadMessageHistory();
     this.renderPreviousConversations();
   }
@@ -2622,6 +2630,18 @@ class ZentryWidget {
 
       <!-- TAB 2: MESSAGES TAB (Active Chat Thread) -->
       <div class="chatify-tab-pane" id="tabMessages" style="display: none;">
+        <div class="chatify-conv-view" id="chatifyConvListView" hidden>
+          <div class="chatify-conv-view-head">
+            <h3>Messages</h3>
+            <button type="button" class="chatify-close-btn" id="chatifyConvListClose" title="Close">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+          <div class="chatify-conv-items" id="chatifyConvItems" role="list"></div>
+          <button type="button" class="chatify-conv-new" id="chatifyConvListNew" title="New conversation" aria-label="New conversation">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          </button>
+        </div>
         <div class="chatify-header">
           <div class="chatify-header-info">
             <button class="chatify-back-btn" id="btnBackToHome" title="Back to Home">
@@ -2811,6 +2831,9 @@ class ZentryWidget {
       btn.addEventListener('click', (e) => {
         const tab = (e.currentTarget as HTMLElement).getAttribute('data-tab') as 'home' | 'messages' | 'help';
         this.switchTab(tab);
+        // The Messages tab opens on the visitor's conversations, open and
+        // closed, once they have any.
+        if (tab === 'messages' && this.previousConversations.length > 0 && this.isPreChatCompleted) this.showConvList(true);
       });
     });
 
@@ -2841,7 +2864,13 @@ class ZentryWidget {
     });
 
     this.shadow.getElementById('btnBackToHome')?.addEventListener('click', () => {
-      this.switchTab('home');
+      if (this.previousConversations.length > 0) this.showConvList(true);
+      else this.switchTab('home');
+    });
+    this.shadow.getElementById('chatifyConvListClose')?.addEventListener('click', () => this.toggleWindow());
+    this.shadow.getElementById('chatifyConvListNew')?.addEventListener('click', () => {
+      this.showConvList(false);
+      this.startNewConversation();
     });
 
     // Unread Message Popup event listeners
@@ -3209,6 +3238,7 @@ class ZentryWidget {
       tab = 'messages';
     }
     this.activeTab = tab;
+    if (tab !== 'messages' && this.convListOpen) this.showConvList(false);
 
     const tabHome = this.shadow?.getElementById('tabHome');
     const tabMessages = this.shadow?.getElementById('tabMessages');
@@ -4133,29 +4163,27 @@ class ZentryWidget {
       .chatify-guided-options {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
+        gap: 6px;
       }
       .chatify-guided-option {
-        min-height: 46px;
-        padding: 8px 10px;
+        min-height: 38px;
+        padding: 7px 10px;
         border: 1px solid var(--w-brand-a28);
-        border-color: color-mix(in srgb, var(--w-brand) 55%, transparent);
+        border-color: color-mix(in srgb, var(--w-brand) 60%, transparent);
         border-radius: 10px;
-        background: var(--w-brand-a08);
+        background: var(--w-surface);
         color: var(--w-ink);
         font: inherit;
-        font-size: 13.5px;
+        font-size: 12.5px;
         font-weight: 600;
         line-height: 1.25;
-        letter-spacing: -.005em;
         text-align: center;
         cursor: pointer;
-        transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .12s ease;
+        transition: border-color .15s ease, background .15s ease, transform .12s ease;
       }
       .chatify-guided-option:hover {
         border-color: var(--w-brand);
-        background: var(--w-brand-a16);
-        box-shadow: 0 4px 14px var(--w-brand-a16);
+        background: var(--w-brand-a08);
       }
       .chatify-guided-option:active { transform: scale(.98); }
       .chatify-guided-option:focus-visible,
@@ -4172,18 +4200,18 @@ class ZentryWidget {
       .chatify-guided-input input {
         flex: 1;
         min-width: 0;
-        height: 46px;
+        height: 38px;
         padding: 0 14px;
-        border: 1px solid var(--w-brand-a28);
+        border: 1px solid var(--w-line);
         border-radius: 10px;
-        background: var(--w-brand-a08);
+        background: var(--w-surface);
         color: var(--w-ink);
         font: inherit;
         font-size: 14px;
       }
       .chatify-guided-input input::placeholder { color: var(--w-ink-2); }
       .chatify-guided-send {
-        height: 46px;
+        height: 38px;
         padding: 0 18px;
         border: none;
         border-radius: 10px;
@@ -4203,14 +4231,14 @@ class ZentryWidget {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        min-height: 32px;
+        min-height: 28px;
         padding: 0 13px 0 10px;
         border: 1px solid var(--w-line);
         border-radius: 999px;
         background: var(--w-surface-2);
         color: var(--w-ink-2);
         font: inherit;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
         transition: color .15s ease, border-color .15s ease;
@@ -4221,6 +4249,127 @@ class ZentryWidget {
       @media (max-width: 340px) {
         .chatify-guided-options { grid-template-columns: minmax(0, 1fr); }
       }
+
+      /* ── Conversation list (Messages tab) ───────────────────────────── */
+
+      #tabMessages { position: relative; }
+      .chatify-conv-view {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        display: flex;
+        flex-direction: column;
+        background: var(--w-surface);
+        animation: w-fade .18s var(--w-ease);
+      }
+      .chatify-conv-view[hidden] { display: none; }
+      .chatify-conv-view-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 16px 14px 18px;
+        border-bottom: 1px solid var(--w-line);
+      }
+      .chatify-conv-view-head h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -.015em;
+        color: var(--w-ink);
+      }
+      .chatify-conv-items {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 6px 0 84px;
+      }
+      .chatify-conv-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 12px 18px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: background .14s ease;
+      }
+      .chatify-conv-item:hover { background: var(--w-surface-2); }
+      .chatify-conv-item:focus-visible { outline: 2px solid var(--w-brand); outline-offset: -2px; }
+      .chatify-conv-avatar {
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        overflow: hidden;
+        font-size: 16px;
+      }
+      .chatify-conv-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .chatify-conv-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .chatify-conv-name {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: var(--w-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chatify-conv-badge {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .chatify-conv-badge.is-closed { background: var(--w-surface-3); color: var(--w-ink-2); }
+      .chatify-conv-badge.is-open { background: var(--w-brand); color: var(--w-on-brand); }
+      .chatify-conv-snippet {
+        font-size: 13px;
+        color: var(--w-ink-2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chatify-conv-item.is-unread .chatify-conv-snippet { color: var(--w-ink); font-weight: 600; }
+      .chatify-conv-when { font-size: 11px; color: var(--w-ink-2); opacity: .8; }
+      .chatify-conv-empty {
+        padding: 32px 24px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--w-ink-2);
+      }
+      .chatify-conv-new {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        width: 52px;
+        height: 52px;
+        border: none;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--w-brand);
+        color: var(--w-on-brand);
+        box-shadow: 0 8px 22px var(--w-brand-a28);
+        cursor: pointer;
+        transition: transform .14s ease;
+      }
+      .chatify-conv-new:hover { transform: translateY(-1px) scale(1.03); }
+      .chatify-conv-new:focus-visible { outline: 2px solid var(--w-brand); outline-offset: 3px; }
 
       /* ── Quick Reply Chips ──────────────────────────────────────────── */
 
@@ -6631,6 +6780,7 @@ class ZentryWidget {
     const stage = document.createElement('div');
 
     if (this.messages.length === 0 && guidedState) {
+      this.syncPersonaHeader();
       this.renderGuidedStep(stage, guidedState);
       this.commitMessages(body, stage);
       this.renderRecentConversation();
@@ -6938,12 +7088,16 @@ class ZentryWidget {
       const avatarEl = this.shadow?.getElementById('chatifyHeaderAvatar');
       if (titleEl) titleEl.textContent = assignedHeaderAgent.name || 'Support team';
       if (subEl) subEl.textContent = 'Support Specialist · Online';
+      // The bot's face comes back on the next chat without a person.
+      if (avatarEl) delete avatarEl.dataset.persona;
       if (avatarEl && assignedHeaderAgent.avatar) {
         const safeAvatar = this.safeUrl(assignedHeaderAgent.avatar, true);
         if (safeAvatar) {
           avatarEl.innerHTML = `<img src="${safeAvatar}" alt="${this.escapeHTML(assignedHeaderAgent.name || 'Support team')}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
         }
       }
+    } else {
+      this.syncPersonaHeader();
     }
 
     this.commitMessages(body, stage);
@@ -7010,9 +7164,90 @@ class ZentryWidget {
     const avatar = document.createElement('div');
     avatar.className = 'chatify-row-avatar';
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.innerHTML = this.renderBrandAvatarHTML(false);
+    avatar.innerHTML = this.botAvatarHTML();
     row.prepend(avatar);
     return row;
+  }
+
+  // ── Bot names & avatars (src/lib/widget/bot-personas.ts) ─────────────
+
+  /** This visitor's bot: the same one on every chat, reload and device. */
+  private currentPersona(): BotPersona | null {
+    return personaFor(this.botPersonas, this.visitorId);
+  }
+
+  private botName(): string {
+    return this.currentPersona()?.name || this.config.title || 'Support';
+  }
+
+  /** The bot's face as markup: its photo, its initial, or the brand avatar. */
+  private botAvatarHTML(): string {
+    const p = this.currentPersona();
+    if (!p) return this.renderBrandAvatarHTML(false);
+    const initial = `<span class="chatify-avatar-initial" style="display:flex;width:100%;height:100%;border-radius:inherit;background:var(--w-brand);color:var(--w-on-brand);align-items:center;justify-content:center;font-weight:700;">${this.escapeHTML(personaInitial(p))}</span>`;
+    const url = this.safeUrl(p.avatar_url);
+    return url ? `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />` : initial;
+  }
+
+  /** Until a person writes, the chat header is the bot the workspace named. */
+  private syncPersonaHeader() {
+    const persona = this.currentPersona();
+    const titleEl = this.shadow?.getElementById('chatifyHeaderTitle');
+    const avatarEl = this.shadow?.getElementById('chatifyHeaderAvatar');
+    if (!persona || !avatarEl || avatarEl.dataset.persona === persona.id) return;
+    avatarEl.dataset.persona = persona.id;
+    avatarEl.innerHTML = this.botAvatarHTML() + '<span class="chatify-online-dot"></span>';
+    if (titleEl) titleEl.textContent = persona.name;
+  }
+
+  // ── Conversation list (Messages tab) ───────────────────────────────────
+
+  private showConvList(open: boolean) {
+    const view = this.shadow?.getElementById('chatifyConvListView');
+    if (!view) return;
+    this.convListOpen = open;
+    view.hidden = !open;
+    if (open) {
+      this.renderConvList();
+      void this.loadPreviousConversations();
+    }
+  }
+
+  /** Every conversation of this visitor, newest first, open and closed. */
+  private renderConvList() {
+    const list = this.shadow?.getElementById('chatifyConvItems');
+    if (!list) return;
+    const items = this.previousConversations.filter((c) => c.last_message || c.id === this.conversationId);
+    if (!items.length) {
+      list.innerHTML = `<div class="chatify-conv-empty">No conversations yet. Start one with the button below.</div>`;
+      return;
+    }
+    const name = this.escapeHTML(this.botName());
+    const face = this.botAvatarHTML();
+    list.innerHTML = items
+      .map((c) => {
+        const raw = (c.last_message?.content || '')
+          .replace(/^#{1,6}\s+/gm, '')
+          .replace(/\*\*|__|`/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const snippet = raw || (c.last_message?.attachment_url ? 'Sent a picture' : 'New conversation');
+        const closed = c.status === 'closed';
+        const unread = (c.unread_count || 0) > 0;
+        const when = this.formatRelativeTime(new Date(c.updated_at || c.created_at));
+        return (
+          `<button type="button" role="listitem" class="chatify-conv-item${unread ? ' is-unread' : ''}" data-id="${this.escapeHTML(c.id)}">` +
+          `<span class="chatify-conv-avatar" aria-hidden="true">${face}</span>` +
+          `<span class="chatify-conv-main"><span class="chatify-conv-top"><span class="chatify-conv-name">${name}</span>` +
+          `<span class="chatify-conv-badge ${closed ? 'is-closed' : 'is-open'}">${closed ? 'Closed' : 'Open'}</span></span>` +
+          `<span class="chatify-conv-snippet">${this.escapeHTML(snippet)}</span>` +
+          `<span class="chatify-conv-when">${this.escapeHTML(when)}</span></span></button>`
+        );
+      })
+      .join('');
+    list.querySelectorAll('.chatify-conv-item').forEach((btn) => {
+      btn.addEventListener('click', () => void this.openPreviousConversation((btn as HTMLElement).getAttribute('data-id') || ''));
+    });
   }
 
   private renderGuidedStep(stage: HTMLElement, state: GuidedState) {

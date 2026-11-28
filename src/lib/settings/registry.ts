@@ -84,6 +84,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     tabs: [
       { id: 'appearance', label: 'Appearance', description: 'Brand color, launcher, position and greeting. The preview updates as you type.', capability: 'manage_settings', keywords: ['color', 'position', 'greeting', 'launcher', 'logo', 'preview', 'welcome', 'proactive'] },
       { id: 'prechat', label: 'Pre-chat form', description: 'Ask visitors for their name, email or a topic before they start a chat.', capability: 'manage_settings', keywords: ['pre-chat', 'prechat', 'form', 'email', 'name', 'lead'] },
+      { id: 'bots', label: 'Bot names & avatars', description: 'The names and photos your bot uses in the chat. Each visitor gets one of them.', capability: 'manage_settings', keywords: ['bot', 'name', 'avatar', 'photo', 'persona', 'assistant', 'agent name'] },
       { id: 'guided', label: 'Guided questions', description: 'Button questions the widget asks after the pre-chat form, so the bot knows what the visitor needs.', capability: 'manage_settings', keywords: ['guided', 'questions', 'buttons', 'flow', 'menu', 'tree', 'challenge', 'quick replies'] },
     ],
   },

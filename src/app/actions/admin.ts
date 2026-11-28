@@ -20,6 +20,7 @@ import { assertSettingNotLocked } from '@/lib/settings/precedence';
 import { LAUNCHER_ICONS, isHexColor, isWidgetColorMode, isWidgetDesign } from '@/lib/widget/launcher-icons';
 import { normalizePrechat } from '@/lib/widget/prechat';
 import { guidedFlowProblems, normalizeGuidedFlow } from '@/lib/widget/guided-flow';
+import { normalizeBotPersonas } from '@/lib/widget/bot-personas';
 import { userError } from '@/lib/errors/user-error';
 import { refreshHelpCenter } from '@/lib/help/refresh';
 import { cleanHelpTheme } from '@/lib/help/theme';
@@ -564,6 +565,34 @@ export async function updateGuidedFlowAction(workspaceId: string, flow: unknown)
     .single();
   if (error) throw userError(error.message);
   return { success: true, workspace: updated as Workspace, flow: clean };
+}
+
+/**
+ * Settings → Chat widget → Bot names & avatars. Public (the widget shows
+ * them), so they live in navbar_trigger_config next to the other widget
+ * settings; each visitor gets one of them (personaFor).
+ */
+export async function updateBotPersonasAction(workspaceId: string, personas: unknown) {
+  await assertSettingNotLocked(workspaceId, 'widget_appearance');
+  await assertAdminUser(workspaceId);
+  const clean = normalizeBotPersonas(personas);
+  const supabase = await createClient();
+
+  const { data: current, error: readError } = await supabase
+    .from('workspaces')
+    .select('navbar_trigger_config')
+    .eq('id', workspaceId)
+    .single();
+  if (readError) throw userError(readError.message);
+
+  const { data: updated, error } = await supabase
+    .from('workspaces')
+    .update({ navbar_trigger_config: { ...((current?.navbar_trigger_config as Record<string, unknown>) || {}), bot_personas: clean } })
+    .eq('id', workspaceId)
+    .select()
+    .single();
+  if (error) throw userError(error.message);
+  return { success: true, workspace: updated as Workspace, personas: clean };
 }
 
 export async function dismissNavbarPromptAction(workspaceId: string) {

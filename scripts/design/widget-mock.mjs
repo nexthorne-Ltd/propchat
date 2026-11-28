@@ -14,6 +14,9 @@ const WS = '11111111-2222-4333-8444-555555555555';
 let conv = null;
 // ?mode=dark on the page URL: the next config load uses that colour mode.
 let mode = '';
+// ?bots=Rowan,Sara: bot names for Settings → Bot names & avatars.
+let bots = [];
+const convs = [];
 const messages = [];
 const calls = [];
 const now = () => new Date().toISOString();
@@ -25,7 +28,10 @@ http.createServer(async (req, res) => {
   const args = body ? (() => { try { return JSON.parse(body); } catch { return {}; } })() : {};
   const send = (s, b, type = 'application/json') => { res.writeHead(s, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }); res.end(type === 'application/json' ? JSON.stringify(b ?? null) : b); };
   if (req.method === 'OPTIONS') return send(204, null);
-  if (url.pathname === '/') mode = url.searchParams.get('mode') || '';
+  if (url.pathname === '/') {
+    mode = url.searchParams.get('mode') || '';
+    bots = (url.searchParams.get('bots') || '').split(',').filter(Boolean).map((name, i) => ({ id: 'b' + i, name, avatar_url: null }));
+  }
   if (url.pathname === '/') return send(200, `<!doctype html><html><body style="font-family:sans-serif;background:#f4f4f5"><h1>Guided flow check</h1><script src="/widget.js" data-workspace-id="${WS}" data-supabase-url="http://localhost:${PORT}" data-supabase-key="mock" data-api-url="http://localhost:${PORT}" data-position="${url.searchParams.get('pos') === 'right' ? 'bottom-right' : 'bottom-left'}"></script></body></html>`, 'text/html');
   if (url.pathname === '/widget.js') return send(200, fs.readFileSync(`${ROOT}/public/widget.js`, 'utf8'), 'text/javascript');
   if (url.pathname === '/__calls') return send(200, { calls, messages });
@@ -51,12 +57,13 @@ http.createServer(async (req, res) => {
   const fn = url.pathname.replace('/rest/v1/rpc/', '');
   if (url.pathname.startsWith('/rest/v1/rpc/')) calls.push({ fn });
   switch (fn) {
-    case 'fn_get_workspace_config': return send(200, { id: WS, name: 'Demo Firm', brand_color: '#2563eb', navbar_trigger_config: mode ? { widget_color_mode: mode } : {} });
+    case 'fn_get_workspace_config': return send(200, { id: WS, name: 'Demo Firm', brand_color: '#2563eb', navbar_trigger_config: { ...(mode ? { widget_color_mode: mode } : {}), bot_personas: bots } });
     case 'fn_widget_session': return send(200, { token: 't', topic: 'zv-mock', conversation: conv });
-    case 'fn_widget_start_conversation': conv = { id: crypto.randomUUID(), status: 'open' }; return send(200, conv);
+    case 'fn_widget_start_conversation': conv = { id: crypto.randomUUID(), status: 'open', created_at: now(), updated_at: now() }; convs.unshift(conv); return send(200, conv);
     case 'fn_widget_welcome': return send(200, messages.some((m) => m.conversation_id === conv?.id) ? null : msg({ sender_type: 'agent', content: args.p_content, metadata: { is_welcome: true } }));
     case 'fn_widget_messages': return send(200, { conversation: { status: 'open' }, messages: messages.filter((m) => m.conversation_id === args.p_conversation_id) });
-    case 'fn_widget_conversations': return send(200, conv ? [conv] : []);
+    case 'fn_widget_conversations': return send(200, convs.map((c) => ({ ...c, unread_count: 0, last_message: messages.filter((m) => m.conversation_id === c.id).at(-1) || null })));
+    case 'mock_close': if (conv) conv.status = 'closed'; return send(200, null);
     case 'fn_widget_guided_answer': return send(200, msg({ sender_type: 'visitor', content: args.p_content, metadata: { guided: args.p_guided } }));
     case 'fn_widget_send_message': return send(200, msg({ sender_type: 'visitor', content: args.p_content, metadata: {} }));
   }

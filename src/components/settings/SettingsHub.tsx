@@ -54,6 +54,7 @@ import { KnowledgeIndexCard } from './KnowledgeIndexCard';
 import { TagsSettings } from './TagsSettings';
 import { PrechatSettings } from './PrechatSettings';
 import { GuidedFlowSettings } from './GuidedFlowSettings';
+import { BotPersonasSettings } from './BotPersonasSettings';
 import { TicketFieldsSettings } from './TicketFieldsSettings';
 import { WebhooksSettings } from './WebhooksSettings';
 import { ApiKeysPanel } from './ApiKeysPanel';
@@ -451,6 +452,8 @@ function Page({
       return admin('widget');
     case 'widget:prechat':
       return <PrechatSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
+    case 'widget:bots':
+      return <BotPersonasSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
     case 'widget:guided':
       return <GuidedFlowSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
 
