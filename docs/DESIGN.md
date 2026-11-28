@@ -38,6 +38,7 @@ drops below WCAG AA (4.5:1) or the two dark blocks drift apart.
 | Token (Tailwind name) | Use |
 |---|---|
 | `canvas`, `canvas-alt` | Page background; alternating bands on marketing pages |
+| `shell` | The dashboard's backdrop: the icon rail and the tinted gap around its panel cards |
 | `surface` | Cards, panels, table rows, inputs |
 | `surface-2` | Inset areas, table headers, secondary panels |
 | `surface-3` | Hover fill, tracks, neutral chips |

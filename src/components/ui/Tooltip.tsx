@@ -14,7 +14,7 @@ export function Tooltip({
   children,
 }: {
   content: string;
-  side?: 'top' | 'bottom';
+  side?: 'top' | 'bottom' | 'right';
   children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
 }) {
   const id = useId();
@@ -28,7 +28,8 @@ export function Tooltip({
       const el = wrapRef.current?.firstElementChild as HTMLElement | null;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      setPos({ x: r.left + r.width / 2, y: side === 'top' ? r.top - 6 : r.bottom + 6 });
+      if (side === 'right') setPos({ x: r.right + 8, y: r.top + r.height / 2 });
+      else setPos({ x: r.left + r.width / 2, y: side === 'top' ? r.top - 6 : r.bottom + 6 });
     }, 250);
   };
   const hide = () => {
@@ -61,7 +62,10 @@ export function Tooltip({
             style={{
               left: pos.x,
               top: pos.y,
-              transform: `translate(-50%, ${side === 'top' ? '-100%' : '0'})`,
+              transform:
+                side === 'right'
+                  ? 'translate(0, -50%)'
+                  : `translate(-50%, ${side === 'top' ? '-100%' : '0'})`,
               zIndex: 'var(--ds-z-tooltip)' as unknown as number,
             }}
           >

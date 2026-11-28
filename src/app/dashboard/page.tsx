@@ -9,6 +9,8 @@ import { Sidebar, type View } from '@/components/dashboard/Sidebar';
 import { ConversationList } from '@/components/dashboard/ConversationList';
 import { ChatThread } from '@/components/dashboard/ChatThread';
 import { VisitorDetailsSidebar } from '@/components/dashboard/VisitorDetailsSidebar';
+import { InboxViewsPanel } from '@/components/dashboard/InboxViewsPanel';
+import { INBOX_SEARCH_EVENT, countOpenByView, type InboxStatus, type InboxView } from '@/lib/inbox-views';
 import { getOpenUnansweredCountAction } from '@/app/actions/unanswered';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { DashboardCommandPalette } from '@/components/dashboard/DashboardCommandPalette';
@@ -34,6 +36,11 @@ import type { TeamInboxRow, TeamMessage } from '@/types/database';
 // made the dashboard download about 2 MB of script before the inbox could
 // show (reports alone bring a charting library).
 const viewLoading = () => <LoadingState className="flex-1" />;
+
+/* From tablet width up, each column of the app is a rounded white card on the
+   tinted shell, with the icon rail sitting directly on the shell. Phones keep
+   full-bleed screens: the cards would only waste their narrow width. */
+const PANEL = 'md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs overflow-hidden';
 const LiveVisitorsRadar = dynamic(() => import('@/components/dashboard/LiveVisitorsRadar').then((m) => m.LiveVisitorsRadar), { loading: viewLoading });
 const SettingsHub = dynamic(() => import('@/components/dashboard/SettingsHub').then((m) => m.SettingsHub), { loading: viewLoading });
 const ReportsDashboard = dynamic(() => import('@/components/reports/ReportsDashboard').then((m) => m.ReportsDashboard), { loading: viewLoading });
@@ -69,6 +76,21 @@ export default function DashboardPage() {
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showMobileInstallModal, setShowMobileInstallModal] = useState(false);
   const [isDetailsSidebarOpen, setIsDetailsSidebarOpen] = useState(true);
+  // The Inbox panel's view (whose conversations) and the list's status menu.
+  const [inboxView, setInboxView] = useState<InboxView>('all');
+  const [inboxStatus, setInboxStatus] = useState<InboxStatus>('open');
+  // Whether the Inbox panel is shown on wide screens; remembered per browser.
+  // Read lazily: the server render shows the loading screen, never the panel,
+  // so there is no markup to mismatch.
+  const [viewsPanelOpen, setViewsPanelOpen] = useState(
+    () => typeof window === 'undefined' || localStorage.getItem('zentry.inboxPanel') !== 'closed'
+  );
+  const toggleViewsPanel = useCallback(() => {
+    setViewsPanelOpen((open) => {
+      localStorage.setItem('zentry.inboxPanel', open ? 'closed' : 'open');
+      return !open;
+    });
+  }, []);
   const [articlesCount, setArticlesCount] = useState(0);
   const [sectionsCount, setSectionsCount] = useState(0);
   const [unansweredCount, setUnansweredCount] = useState(0);
@@ -1804,6 +1826,7 @@ export default function DashboardPage() {
     teamUnread: teamInbox.unread,
     teamUrgent: teamInbox.urgent,
   };
+  const inboxViewCounts = countOpenByView(conversations, currentAgent?.id);
 
   if (loading) {
     return (
@@ -1826,7 +1849,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-col h-[var(--app-vvh,100dvh)] w-screen overflow-hidden bg-canvas relative">
+    <div className="flex flex-col h-[var(--app-vvh,100dvh)] w-screen overflow-hidden bg-canvas md:bg-shell relative">
       {/* Super Admin Switch Banner */}
       {isViewingAsSuperAdmin && (
         <div className="bg-accent text-white px-6 py-2.5 text-xs font-semibold flex items-center justify-between shadow-md z-50 shrink-0">
@@ -1858,12 +1881,7 @@ export default function DashboardPage() {
 
       <div className="flex flex-1 overflow-hidden relative">
       {/* 1. Left Sidebar Navigation (Desktop) */}
-      <div
-        className={cn(
-          'h-screen shrink-0',
-          selectedConversationId ? 'hidden md:flex' : 'hidden md:flex'
-        )}
-      >
+      <div className="h-full shrink-0 hidden md:flex">
         <Sidebar
           currentAgent={currentAgent}
           workspace={currentWorkspace}
@@ -1880,14 +1898,34 @@ export default function DashboardPage() {
 
       {/* 2. Middle & Right Content Area based on activeView */}
       {activeView === 'inbox' && (
-        <div className="flex-1 flex overflow-hidden w-full">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full md:py-2 md:pr-2 md:gap-2">
+          {/* Inbox panel: whose conversations. Wide screens only; below
+              1280px the list's title menu offers the same views. */}
+          {viewsPanelOpen && (
+            <div className={cn('hidden xl:flex w-[248px] shrink-0 flex-col', PANEL)}>
+              <InboxViewsPanel
+                currentAgent={currentAgent}
+                view={inboxView}
+                onSelectView={setInboxView}
+                counts={inboxViewCounts}
+                handovers={counts.handovers}
+                onOpenHandovers={() => setActiveView('handovers')}
+                onOpenTickets={() => setActiveView('tickets')}
+                onSearch={() => window.dispatchEvent(new Event(INBOX_SEARCH_EVENT))}
+                onNewChat={handleOpenSimulator}
+                onManage={isAdmin ? () => handleOpenSettingsSection('automation:assignment') : undefined}
+              />
+            </div>
+          )}
+
           {/* Conversation List: full width on mobile when no conversation active */}
           <div
             className={cn(
               'h-full shrink-0 flex flex-col min-w-0',
+              PANEL,
               selectedConversationId
-                ? 'hidden md:flex md:w-[340px] xl:w-[360px]'
-                : 'flex w-full md:w-[340px] xl:w-[360px] pb-14 md:pb-0'
+                ? 'hidden md:flex md:w-[340px] xl:w-[380px]'
+                : 'flex w-full md:w-[340px] xl:w-[380px] pb-14 md:pb-0'
             )}
           >
             <div className="px-3 pt-2.5 pb-0">
@@ -1918,6 +1956,12 @@ export default function DashboardPage() {
               onBulkAssign={handleBulkAssign}
               onBulkMarkSpam={handleBulkMarkSpam}
               onOpenSimulator={handleOpenSimulator}
+              view={inboxView}
+              onViewChange={setInboxView}
+              status={inboxStatus}
+              onStatusChange={setInboxStatus}
+              viewsPanelOpen={viewsPanelOpen}
+              onToggleViewsPanel={toggleViewsPanel}
             />
           </div>
 
@@ -1926,6 +1970,7 @@ export default function DashboardPage() {
             <div
               className={cn(
                 'flex-1 min-w-0 flex overflow-hidden',
+                PANEL,
                 selectedConversationId ? 'flex w-full' : 'hidden md:flex'
               )}
             >
@@ -2044,79 +2089,59 @@ export default function DashboardPage() {
               )}
             </div>
           ) : (
-            <div className="hidden md:flex flex-1 min-w-0 flex-col items-center justify-start p-4 sm:p-6 lg:p-8 bg-canvas text-center select-none overflow-y-auto w-full space-y-6">
-              {/* Setup Checklist */}
-              <SetupChecklist
-                workspace={currentWorkspace}
-                visitors={visitors}
-                allAgents={allAgents}
-                conversations={conversations}
-                articlesCount={articlesCount}
-                sectionsCount={sectionsCount}
-                onNavigate={setActiveView}
-                onOpenSettingsSection={handleOpenSettingsSection}
-                onOpenSimulator={handleOpenSimulator}
-                className="w-full max-w-xl text-left"
-              />
+            <div className={cn('hidden md:flex flex-1 min-w-0 flex-col overflow-y-auto select-none', PANEL)}>
+              {/* Setup steps stay on top until they're done; the checklist
+                  renders nothing once the workspace is set up. */}
+              <div className="w-full max-w-xl mx-auto px-6 pt-6 empty:hidden">
+                <SetupChecklist
+                  workspace={currentWorkspace}
+                  visitors={visitors}
+                  allAgents={allAgents}
+                  conversations={conversations}
+                  articlesCount={articlesCount}
+                  sectionsCount={sectionsCount}
+                  onNavigate={setActiveView}
+                  onOpenSettingsSection={handleOpenSettingsSection}
+                  onOpenSimulator={handleOpenSimulator}
+                  className="w-full text-left"
+                />
+              </div>
 
-              <div className="max-w-xl w-full p-5 sm:p-6 rounded-3xl border border-line bg-surface shadow-xs flex flex-col items-center animate-rise min-w-0">
-                <div className="flex items-center justify-between w-full mb-3 text-left">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                      <Inbox className="w-4 h-4" />
+              <div className="flex-1 min-h-[320px] flex flex-col items-center justify-center text-center px-6 py-10">
+                <MessagesSquare className="w-14 h-14 text-ink-3" strokeWidth={1.4} aria-hidden="true" />
+                <h2 className="mt-4 text-lg font-semibold text-ink tracking-tight">No conversation selected</h2>
+                <p className="mt-1.5 text-sm text-ink-3 max-w-sm">
+                  Pick a conversation from the list. New chats show up live as visitors write in.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" onClick={handleOpenSimulator} className="btn btn-sm btn-primary gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    Send a test chat
+                  </button>
+                  <button type="button" onClick={() => setActiveView('visitors')} className="btn btn-sm btn-secondary gap-1.5">
+                    <Radio className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                    Live visitors ({counts.liveVisitors})
+                  </button>
+                  <button type="button" onClick={() => handleOpenSettingsSection('widget')} className="btn btn-sm btn-secondary gap-1.5">
+                    <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                    Widget settings
+                  </button>
+                </div>
+                <dl className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-ink-3">
+                  {(
+                    [
+                      ['Search', '/'],
+                      ['Next / previous', 'J K'],
+                      ['Send reply', 'Ctrl ↵'],
+                      ['All shortcuts', '?'],
+                    ] as const
+                  ).map(([label, key]) => (
+                    <div key={label} className="flex items-center gap-1.5">
+                      <dt>{label}</dt>
+                      <dd className="kbd">{key}</dd>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-ink">Ready for conversations</h3>
-                      <p className="text-xs text-ink-3">Live updates stream instantly as visitors arrive.</p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenSimulator}
-                    className="btn btn-xs btn-primary gap-1.5 shadow-xs"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>Send test chat</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full mb-4">
-                  <button
-                    onClick={() => setActiveView('visitors')}
-                    className="flex-1 min-w-[130px] btn btn-sm btn-secondary shadow-xs hover:border-line-2 gap-1.5"
-                  >
-                    <Radio className="w-3.5 h-3.5 text-success shrink-0" />
-                    <span className="truncate">Live Radar ({counts.liveVisitors})</span>
-                  </button>
-                  <button
-                    onClick={() => handleOpenSettingsSection('widget')}
-                    className="flex-1 min-w-[130px] btn btn-sm btn-secondary shadow-xs hover:border-line-2 gap-1.5"
-                  >
-                    <Settings className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Widget Settings</span>
-                  </button>
-                </div>
-
-                {/* Keyboard Quick Guide */}
-                <div className="w-full pt-3 border-t border-line/60 grid grid-cols-2 sm:grid-cols-4 gap-2 text-2xs text-ink-3 text-left">
-                  <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-surface-2">
-                    <span>Search inbox</span>
-                    <span className="kbd text-2xs">/</span>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-surface-2">
-                    <span>Shortcuts</span>
-                    <span className="kbd text-2xs">?</span>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-surface-2">
-                    <span>Saved Replies</span>
-                    <span className="kbd text-2xs">/</span>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-surface-2">
-                    <span>Send Message</span>
-                    <span className="kbd text-2xs">Ctrl ↵</span>
-                  </div>
-                </div>
+                  ))}
+                </dl>
               </div>
             </div>
           )}
@@ -2124,7 +2149,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'visitors' && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <LiveVisitorsRadar
             visitors={visitors}
             workspace={currentWorkspace}
@@ -2136,7 +2161,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'reports' && currentWorkspace && currentAgent && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <ReportsDashboard
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2147,7 +2172,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'team' && currentWorkspace && currentAgent && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <TeamChat
             supabase={supabase}
             workspaceId={currentWorkspace.id}
@@ -2168,13 +2193,13 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'tickets' && currentWorkspace && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <TicketsView workspaceId={currentWorkspace.id} request={ticketsRequest} />
         </div>
       )}
 
       {activeView === 'helpdesk' && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <HelpDeskDashboard
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2196,7 +2221,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'handovers' && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <HandoversView
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2207,7 +2232,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'unanswered' && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <UnansweredQuestionsView
             workspace={currentWorkspace}
             currentAgent={currentAgent}
@@ -2220,7 +2245,7 @@ export default function DashboardPage() {
       )}
 
       {activeView === 'settings' && (
-        <div className="flex-1 flex overflow-hidden w-full pb-14 md:pb-0">
+        <div className="flex-1 min-w-0 flex overflow-hidden w-full pb-14 md:pb-0 md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:bg-surface md:shadow-xs">
           <SettingsHub
             workspace={currentWorkspace}
             currentAgent={currentAgent}

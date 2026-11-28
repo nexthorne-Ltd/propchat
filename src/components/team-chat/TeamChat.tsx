@@ -169,7 +169,7 @@ export function TeamChat({
   }
 
   return (
-    <div className="flex-1 flex min-w-0 h-screen bg-canvas">
+    <div className="flex-1 flex min-w-0 h-full bg-canvas">
       {/* Threads */}
       <aside
         className={cn(

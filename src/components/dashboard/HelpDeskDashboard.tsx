@@ -739,7 +739,7 @@ export function HelpDeskDashboard({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-screen overflow-y-auto bg-surface select-none">
+    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-surface select-none">
       {/* Toast Notification */}
       {toastMessage && (
         <div

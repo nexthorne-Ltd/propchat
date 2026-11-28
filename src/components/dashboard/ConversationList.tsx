@@ -19,6 +19,9 @@ import {
   Square,
   Users,
   ChevronDown,
+  MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Clock,
   Globe,
   AlertTriangle,
@@ -37,8 +40,20 @@ import { CountryFlag } from '@/components/ui/BrandIcon';
 import { parseLocation } from '@/lib/visitor-meta';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConversationListSkeleton } from '@/components/ui/Skeleton';
+import { Menu } from '@/components/ui/Menu';
+import {
+  INBOX_STATUSES,
+  INBOX_SEARCH_EVENT,
+  INBOX_VIEWS,
+  countByStatus,
+  countOpenByView,
+  inStatus,
+  inView,
+  isWaitingOnAgent,
+  type InboxStatus,
+  type InboxView,
+} from '@/lib/inbox-views';
 
-export type StatusTab = 'open' | 'waiting' | 'mine' | 'unassigned' | 'resolved' | 'all';
 export type SortOption = 'newest' | 'waiting' | 'unread' | 'priority';
 
 export interface ConversationListProps {
@@ -48,6 +63,16 @@ export interface ConversationListProps {
   currentAgent?: Agent | null;
   agentsList?: Agent[];
   statusFilter?: ConversationStatus | 'all';
+  /** Whose conversations to show. Controlled by the dashboard so the Inbox
+      panel and this list share it; falls back to local state. */
+  view?: InboxView;
+  onViewChange?: (view: InboxView) => void;
+  /** Open / resolved / all, chosen from the menu above the list. */
+  status?: InboxStatus;
+  onStatusChange?: (status: InboxStatus) => void;
+  /** Shows and hides the Inbox panel (wide screens only). */
+  viewsPanelOpen?: boolean;
+  onToggleViewsPanel?: () => void;
   loading?: boolean;
   isRefreshing?: boolean;
   onRefresh?: () => void;
@@ -72,29 +97,18 @@ const CHANNELS: { value: ChannelType | 'all'; label: string }[] = [
   { value: 'linkedin', label: 'LinkedIn' },
 ];
 
+const HEADER_ICON =
+  'w-9 h-9 md:w-8 md:h-8 rounded-sm inline-flex items-center justify-center text-ink-3 hover:text-ink hover:bg-surface-3 transition-colors shrink-0';
+/* The status menu and the sort control share one rounded, quiet shape. */
+const PILL =
+  'h-9 md:h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-ui font-semibold text-ink border border-line bg-surface hover:bg-surface-2 hover:border-line-2 transition-colors whitespace-nowrap cursor-pointer';
+
 const SORT_LABELS: Record<SortOption, { label: string; desc: string }> = {
-  newest: { label: 'Newest Activity', desc: 'Latest activity on top' },
-  waiting: { label: 'Needs Reply First', desc: 'Waiting customers on top' },
-  unread: { label: 'Unread First', desc: 'Unread messages on top' },
-  priority: { label: 'Urgent & High', desc: 'Urgent priority on top' },
+  newest: { label: 'Last activity', desc: 'Latest activity on top' },
+  waiting: { label: 'Needs reply first', desc: 'Waiting customers on top' },
+  unread: { label: 'Unread first', desc: 'Unread messages on top' },
+  priority: { label: 'Priority', desc: 'Urgent priority on top' },
 };
-
-export const PRIMARY_STATUS_TABS: { id: StatusTab; label: string }[] = [
-  { id: 'open', label: 'Open' },
-  { id: 'waiting', label: 'Waiting' },
-  { id: 'mine', label: 'Mine' },
-];
-
-export const MORE_STATUS_TABS: { id: StatusTab; label: string }[] = [
-  { id: 'unassigned', label: 'Unassigned' },
-  { id: 'resolved', label: 'Resolved' },
-  { id: 'all', label: 'All' },
-];
-
-const STATUS_TABS: { id: StatusTab; label: string }[] = [
-  ...PRIMARY_STATUS_TABS,
-  ...MORE_STATUS_TABS,
-];
 
 function displayNameFor(conv: Conversation) {
   return (
@@ -123,16 +137,6 @@ function getLastActivityTime(conv: Conversation): number {
     if (!Number.isNaN(t)) return t;
   }
   return 0;
-}
-
-function isWaitingOnAgent(conv: Conversation): boolean {
-  if (conv.status === 'closed' || conv.status === 'snoozed') return false;
-  if ((conv.unread_count || 0) > 0) return true;
-  // If the customer actually sent a message, we are waiting on agent
-  if (conv.last_message && conv.last_message.sender_type === 'visitor') return true;
-  // If only a greeting was sent (or no messages yet), we are waiting on the customer, NOT agent
-  if (!conv.last_message || isGreetingMessage(conv.last_message)) return false;
-  return false;
 }
 
 export interface SlaInfo {
@@ -557,15 +561,22 @@ export function ConversationList({
   onBulkAssign,
   onBulkMarkSpam,
   onOpenSimulator,
+  view: viewProp,
+  onViewChange,
+  status: statusProp,
+  onStatusChange,
+  viewsPanelOpen,
+  onToggleViewsPanel,
 }: ConversationListProps) {
-  // Requirement 2: Status tabs: Open, Waiting, Mine, Unassigned, Resolved, All
-  const [activeTab, setActiveTab] = useState<StatusTab>('open');
+  const [localView, setLocalView] = useState<InboxView>('all');
+  const [localStatus, setLocalStatus] = useState<InboxStatus>('open');
+  const activeView = viewProp ?? localView;
+  const activeStatus = statusProp ?? localStatus;
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState<ChannelType | 'all'>('all');
   const [selectedTagFilter, setSelectedTagFilter] = useState<string | 'all'>('all');
   const [showFilters, setShowFilters] = useState(false);
-  const [showMoreTabs, setShowMoreTabs] = useState(false);
 
   // Requirement 3: Bulk selection state
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -575,7 +586,6 @@ export function ConversationList({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
-  const moreTabsRef = useRef<HTMLDivElement>(null);
   const assignMenuRef = useRef<HTMLDivElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -591,13 +601,33 @@ export function ConversationList({
         searchInputRef.current?.select();
       }
     };
+    // The Inbox panel's Search row asks for the same field.
+    const focusSearch = () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener(INBOX_SEARCH_EVENT, focusSearch);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(INBOX_SEARCH_EVENT, focusSearch);
+    };
   }, []);
 
-  // Close filter & more tabs popover on outside click
+  const selectView = (v: InboxView) => {
+    if (onViewChange) onViewChange(v);
+    else setLocalView(v);
+    if (selectedIds.size > 0) setSelectedIds(new Set());
+  };
+  const selectStatus = (s: InboxStatus) => {
+    if (onStatusChange) onStatusChange(s);
+    else setLocalStatus(s);
+    if (selectedIds.size > 0) setSelectedIds(new Set());
+  };
+
+  // Close filter popover and assign menu on outside click
   useEffect(() => {
-    if (!showFilters && !isAssignMenuOpen && !showMoreTabs) return;
+    if (!showFilters && !isAssignMenuOpen) return;
     const onDown = (e: MouseEvent) => {
       if (showFilters && !filterRef.current?.contains(e.target as Node)) {
         setShowFilters(false);
@@ -605,40 +635,19 @@ export function ConversationList({
       if (isAssignMenuOpen && !assignMenuRef.current?.contains(e.target as Node)) {
         setIsAssignMenuOpen(false);
       }
-      if (showMoreTabs && !moreTabsRef.current?.contains(e.target as Node)) {
-        setShowMoreTabs(false);
-      }
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [showFilters, isAssignMenuOpen, showMoreTabs]);
+  }, [showFilters, isAssignMenuOpen]);
 
-  // Requirement 2: Tab counts
-  const counts = useMemo(() => {
-    let open = 0;
-    let waiting = 0;
-    let mine = 0;
-    let unassigned = 0;
-    let resolved = 0;
-    let all = 0;
-
-    conversations.forEach((c) => {
-      all++;
-      const isClosed = c.status === 'closed';
-      const agentId = c.assigned_agent_id || c.agent_id;
-
-      if (isClosed) {
-        resolved++;
-      } else {
-        open++;
-        if (isWaitingOnAgent(c)) waiting++;
-        if (currentAgent?.id && agentId === currentAgent.id) mine++;
-        if (!agentId) unassigned++;
-      }
-    });
-
-    return { open, waiting, mine, unassigned, resolved, all };
-  }, [conversations, currentAgent?.id]);
+  const viewCounts = useMemo(
+    () => countOpenByView(conversations, currentAgent?.id),
+    [conversations, currentAgent?.id]
+  );
+  const statusCounts = useMemo(
+    () => countByStatus(conversations, activeView, currentAgent?.id),
+    [conversations, activeView, currentAgent?.id]
+  );
 
   // Extract distinct tags
   const availableTags = useMemo(() => {
@@ -652,16 +661,9 @@ export function ConversationList({
   // Filter and sort conversations
   const filteredAndSorted = useMemo(() => {
     const list = conversations.filter((conv) => {
-      const agentId = conv.assigned_agent_id || conv.agent_id;
-      const isClosed = conv.status === 'closed';
-
-      // 1. Status Tabs Filter
-      if (activeTab === 'open' && isClosed) return false;
-      if (activeTab === 'waiting' && (isClosed || !isWaitingOnAgent(conv))) return false;
-      if (activeTab === 'mine' && (isClosed || agentId !== currentAgent?.id)) return false;
-      if (activeTab === 'unassigned' && (isClosed || !!agentId)) return false;
-      if (activeTab === 'resolved' && !isClosed) return false;
-      // activeTab === 'all' includes all conversations
+      // 1. Whose (view) and which state (status)
+      if (!inView(conv, activeView, currentAgent?.id)) return false;
+      if (!inStatus(conv, activeStatus)) return false;
 
       // 2. Channel Filter
       if (channelFilter !== 'all' && (conv.channel || 'web') !== channelFilter) {
@@ -736,7 +738,8 @@ export function ConversationList({
     });
   }, [
     conversations,
-    activeTab,
+    activeView,
+    activeStatus,
     sortBy,
     channelFilter,
     selectedTagFilter,
@@ -771,7 +774,6 @@ export function ConversationList({
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       if (showFilters) setShowFilters(false);
-      if (showMoreTabs) setShowMoreTabs(false);
       if (isAssignMenuOpen) setIsAssignMenuOpen(false);
       if (!hasMore || loadingMore || !onLoadMore) return;
       const target = e.currentTarget;
@@ -779,7 +781,7 @@ export function ConversationList({
         onLoadMore();
       }
     },
-    [showFilters, showMoreTabs, isAssignMenuOpen, hasMore, loadingMore, onLoadMore]
+    [showFilters, isAssignMenuOpen, hasMore, loadingMore, onLoadMore]
   );
 
   // Bulk Selection Handlers
@@ -894,32 +896,75 @@ export function ConversationList({
   const isAllFilteredSelected =
     filteredAndSorted.length > 0 && selectedIds.size === filteredAndSorted.length;
 
+  // "Your inbox" reads as the agent's own name, the way a personal inbox should.
+  const listTitle =
+    activeView === 'mine'
+      ? currentAgent?.name || 'Your inbox'
+      : activeView === 'all'
+      ? 'All conversations'
+      : INBOX_VIEWS.find((v) => v.id === activeView)?.label || 'Inbox';
+
   return (
-    <div className="w-full h-[var(--app-vvh,100dvh)] flex flex-col border-r border-line bg-surface select-none relative min-w-0">
-      {/* 1. Header Toolbar */}
-      <div className="p-3 border-b border-line/80 space-y-2 bg-surface relative z-30 min-w-0">
-        <div className="flex items-center justify-between gap-1.5 px-0.5 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <h2 className="text-lg md:text-sm font-bold tracking-tight text-ink">
-              Inbox
-            </h2>
+    <div className="w-full flex-1 min-h-0 flex flex-col bg-surface select-none relative min-w-0">
+      {/* 1. Header: title (whose conversations), actions, search, status + sort */}
+      <div className="bg-surface relative z-30 min-w-0 shrink-0">
+        <div className="h-16 px-4 md:px-5 flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {onToggleViewsPanel && (
+              <button
+                type="button"
+                onClick={onToggleViewsPanel}
+                aria-label={viewsPanelOpen ? 'Hide the inbox panel' : 'Show the inbox panel'}
+                aria-pressed={!!viewsPanelOpen}
+                title={viewsPanelOpen ? 'Hide the inbox panel' : 'Show the inbox panel'}
+                className="hidden xl:inline-flex w-8 h-8 -ml-1.5 rounded-sm items-center justify-center text-ink-3 hover:text-ink hover:bg-surface-3 transition-colors shrink-0"
+              >
+                {viewsPanelOpen ? (
+                  <PanelLeftClose className="w-[18px] h-[18px]" aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen className="w-[18px] h-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            )}
+            {/* The title doubles as the view picker, so narrow screens (no
+                Inbox panel) can still switch between Your inbox, Unassigned… */}
+            <Menu<InboxView>
+              value={activeView}
+              align="start"
+              label="Inbox view"
+              menuClassName="min-w-[220px]"
+              options={INBOX_VIEWS.map((v) => ({
+                value: v.id,
+                label: v.label,
+                description: `${viewCounts[v.id]} open · ${v.hint}`,
+              }))}
+              onChange={selectView}
+              trigger={({ open }) => (
+                <span
+                  className={cn(
+                    'flex items-center gap-1 min-w-0 rounded-sm px-1 -mx-1 cursor-pointer transition-colors',
+                    open ? 'bg-surface-3' : 'hover:bg-surface-2'
+                  )}
+                >
+                  <h2 className="text-xl font-bold tracking-tight text-ink truncate">{listTitle}</h2>
+                  <ChevronDown className="w-4 h-4 text-ink-3 shrink-0" aria-hidden="true" />
+                </span>
+              )}
+            />
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 min-w-0">
-            {/* Test Chat simulator shortcut button */}
+          <div className="flex items-center gap-0.5 shrink-0">
             {onOpenSimulator && (
               <button
                 type="button"
                 onClick={onOpenSimulator}
-                title="Send test chat (Simulator)"
-                aria-label="Send test chat"
-                className="w-9 h-9 md:w-7 md:h-7 rounded-lg inline-flex items-center justify-center transition-all border border-line/70 bg-surface-2 text-ink-3 hover:text-accent hover:border-accent/40 hover:bg-accent/10 shadow-2xs shrink-0 cursor-pointer"
+                title="Send a test chat"
+                aria-label="Send a test chat"
+                className={HEADER_ICON}
               >
-                <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+                <Sparkles className="w-4 h-4" />
               </button>
             )}
-
-            {/* Bulk select toggle */}
             <button
               type="button"
               onClick={() => {
@@ -932,291 +977,196 @@ export function ConversationList({
               }}
               title={isSelectionMode ? 'Cancel bulk select' : 'Bulk select conversations'}
               aria-label="Bulk select conversations"
-              className={cn(
-                'w-9 h-9 md:w-7 md:h-7 rounded-lg inline-flex items-center justify-center transition-all border shrink-0 cursor-pointer',
-                isSelectionMode || selectedIds.size > 0
-                  ? 'border-accent bg-accent/10 text-accent font-bold'
-                  : 'border-line/70 bg-surface-2 text-ink-3 hover:text-ink hover:bg-surface-3'
-              )}
+              aria-pressed={isSelectionMode || selectedIds.size > 0}
+              className={cn(HEADER_ICON, (isSelectionMode || selectedIds.size > 0) && 'text-accent bg-accent-soft')}
             >
-              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+              <CheckSquare className="w-4 h-4" />
             </button>
-
-            {/* Sync / Refresh Button */}
             {onRefresh && (
               <button
                 type="button"
                 onClick={onRefresh}
                 disabled={isRefreshing}
                 title={isRefreshing ? 'Refreshing inbox…' : 'Refresh inbox (Press R)'}
-                className={cn(
-                  'w-9 h-9 md:w-7 md:h-7 rounded-lg flex items-center justify-center transition-all border border-line/70 hover:border-line hover:bg-surface-3 text-ink-3 hover:text-ink shrink-0 cursor-pointer',
-                  isRefreshing && 'bg-surface-3 text-accent cursor-not-allowed'
-                )}
+                aria-label="Refresh inbox"
+                className={cn(HEADER_ICON, isRefreshing && 'text-accent cursor-not-allowed')}
               >
-                <RefreshCw
-                  className={cn(
-                    'w-3.5 h-3.5 transition-transform shrink-0',
-                    isRefreshing && 'animate-spin text-accent'
-                  )}
-                />
+                <RefreshCw className={cn('w-4 h-4', isRefreshing && 'animate-spin')} />
               </button>
             )}
-
-            {/* Sort & Filter Popover Trigger */}
-            <div ref={filterRef} className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowFilters((v) => !v)}
-                aria-label="Sort & Filters"
-                title={`${SORT_LABELS[sortBy].label} • Click to change sort & filters`}
-                className={cn(
-                  'h-9 md:h-7 px-2.5 md:px-2 rounded-lg text-xs md:text-2xs font-semibold inline-flex items-center gap-1.5 transition-all border shadow-2xs whitespace-nowrap shrink-0 cursor-pointer',
-                  hasActiveFilters
-                    ? 'border-accent/50 bg-accent/10 text-accent font-bold ring-1 ring-accent/20'
-                    : 'border-line/70 bg-surface-2 text-ink-3 hover:text-ink hover:bg-surface-3'
-                )}
-              >
-                <ArrowUpDown className="w-2.5 h-2.5 shrink-0" />
-                <span className="hidden min-[400px]:inline truncate max-w-[85px]">{SORT_LABELS[sortBy].label}</span>
-                <SlidersHorizontal className="w-2.5 h-2.5 opacity-60 shrink-0 ml-0.5" />
-                {hasActiveFilters && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0 animate-pulse" />
-                )}
-              </button>
-
-              {/* Filter Popover Menu */}
-              {showFilters && (
-                <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(18rem,calc(100vw-1.5rem))] p-3.5 rounded-2xl border border-line bg-surface shadow-2xl animate-pop text-left">
-                  {/* Sort Order Selector */}
-                  <div className="mb-3">
-                    <div className="flex items-center gap-1 text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
-                      <ArrowUpDown className="w-3 h-3 text-accent" />
-                      Sort Order
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(Object.keys(SORT_LABELS) as SortOption[]).map((key) => (
-                        <button
-                          key={key}
-                          onClick={() => setSortBy(key)}
-                          className={cn(
-                            'px-2 py-1.5 rounded-lg text-2xs font-medium transition-all text-left border',
-                            sortBy === key
-                              ? 'bg-accent text-accent-ink border-accent font-bold shadow-xs'
-                              : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border-line/60'
-                          )}
-                        >
-                          <div className="leading-tight">{SORT_LABELS[key].label}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Channel Selector */}
-                  <div className="mb-3 pt-2.5 border-t border-line">
-                    <div className="text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
-                      Channel
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CHANNELS.map((ch) => (
-                        <button
-                          key={ch.value}
-                          onClick={() => setChannelFilter(ch.value)}
-                          className={cn(
-                            'px-2.5 h-6 rounded-lg text-2xs font-semibold transition-all',
-                            channelFilter === ch.value
-                              ? 'bg-ink text-ink-inv shadow-xs'
-                              : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
-                          )}
-                        >
-                          {ch.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Tag Selector */}
-                  {availableTags.length > 0 && (
-                    <div className="mb-3 pt-2.5 border-t border-line">
-                      <div className="text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
-                        Tag
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                        <button
-                          onClick={() => setSelectedTagFilter('all')}
-                          className={cn(
-                            'px-2 h-5.5 rounded-lg text-2xs font-semibold transition-all',
-                            selectedTagFilter === 'all'
-                              ? 'bg-ink text-ink-inv'
-                              : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
-                          )}
-                        >
-                          All
-                        </button>
-                        {availableTags.map((tag) => (
-                          <button
-                            key={tag}
-                            onClick={() => setSelectedTagFilter(tag)}
-                            className={cn(
-                              'px-2 h-5.5 rounded-lg text-2xs font-semibold transition-all flex items-center gap-1',
-                              selectedTagFilter === tag
-                                ? 'bg-accent text-accent-ink'
-                                : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
-                            )}
-                          >
-                            #{tag}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {hasActiveFilters && (
-                    <div className="pt-2 border-t border-line/80 flex justify-end">
-                      <button
-                        onClick={() => {
-                          setSortBy('newest');
-                          setChannelFilter('all');
-                          setSelectedTagFilter('all');
-                        }}
-                        className="text-2xs font-semibold text-accent hover:underline"
-                      >
-                        Reset filters
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
         </div>
 
-        {/* 2. Search Bar */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-ink-3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            placeholder="Search conversations..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input input-sm h-10 md:h-8 pl-8.5 pr-14 bg-surface-2 text-base md:text-xs w-full border-line/70 focus:border-accent"
-          />
-          {searchQuery ? (
-            <button
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center text-ink-3 hover:text-ink hover:bg-surface-3 transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          ) : (
-            <span className="kbd hidden md:inline-flex absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-2xs">
-              /
-            </span>
-          )}
+        {/* Search */}
+        <div className="px-4 md:px-5 pb-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-ink-3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              aria-label="Search conversations"
+              placeholder="Search conversations"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input input-sm h-10 md:h-9 pl-9 pr-10 rounded-full bg-surface-2 text-base md:text-ui w-full"
+            />
+            {searchQuery ? (
+              <button
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-ink-3 hover:text-ink hover:bg-surface-3 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <span className="kbd hidden md:inline-flex absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
+            )}
+          </div>
         </div>
 
-        {/* 3. Requirement 2: Status Tabs: Primary (Open, Waiting, Mine) + More Menu (Unassigned, Resolved, All) */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface-2 border border-line/70 min-w-0">
-          {PRIMARY_STATUS_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            const count = counts[tab.id];
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  if (selectedIds.size > 0) setSelectedIds(new Set());
-                }}
-                title={`${tab.label} (${count})`}
-                className={cn(
-                  'h-8 md:h-6 px-2.5 md:px-2 rounded-lg text-xs md:text-2xs font-medium transition-all flex items-center justify-center gap-1 shrink-0 cursor-pointer',
-                  active
-                    ? 'bg-surface text-ink shadow-xs border border-line/60 font-bold'
-                    : 'text-ink-3 hover:text-ink hover:bg-surface-3/60'
-                )}
-              >
-                <span>{tab.label}</span>
-                {count > 0 && (
-                  <span
-                    className={cn(
-                      'tabular-nums text-2xs px-1 py-0.1 rounded-full font-bold',
-                      active
-                        ? tab.id === 'waiting'
-                          ? 'bg-warn/15 text-warn'
-                          : 'bg-accent/10 text-accent'
-                        : 'bg-surface-3 text-ink-3'
-                    )}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* Status menu + sort/filter */}
+        <div className="px-4 md:px-5 pb-3 flex items-center justify-between gap-2 min-w-0 border-b border-line">
+          <Menu<InboxStatus>
+            value={activeStatus}
+            align="start"
+            label="Conversation status"
+            menuClassName="min-w-[180px]"
+            options={INBOX_STATUSES.map((s) => ({
+              value: s.id,
+              label: s.label,
+              description: `${statusCounts[s.id]} conversation${statusCounts[s.id] === 1 ? '' : 's'}`,
+            }))}
+            onChange={selectStatus}
+            trigger={({ open }) => (
+              <span className={cn(PILL, open && 'bg-surface-3 border-line-3')}>
+                <span className="tabular-nums">{statusCounts[activeStatus]}</span>
+                <span>{INBOX_STATUSES.find((s) => s.id === activeStatus)?.label}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-ink-3" aria-hidden="true" />
+              </span>
+            )}
+          />
 
-          {/* More Tabs Dropdown */}
-          {(() => {
-            const isMoreTabActive = MORE_STATUS_TABS.some((t) => t.id === activeTab);
-            const activeMoreTab = MORE_STATUS_TABS.find((t) => t.id === activeTab);
-            const moreTotalCount = MORE_STATUS_TABS.reduce((acc, t) => acc + (counts[t.id] || 0), 0);
-            return (
-              <div className="relative shrink-0 ml-auto" ref={moreTabsRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowMoreTabs((v) => !v)}
-                  title={isMoreTabActive ? `${activeMoreTab?.label} (Click for more tabs)` : 'More status tabs'}
-                  className={cn(
-                    'h-8 md:h-6 px-2.5 md:px-2 rounded-lg text-xs md:text-2xs font-medium transition-all flex items-center justify-center gap-1 shrink-0 cursor-pointer',
-                    isMoreTabActive
-                      ? 'bg-surface text-ink shadow-xs border border-line/60 font-bold'
-                      : 'text-ink-3 hover:text-ink hover:bg-surface-3/60'
-                  )}
-                >
-                  <span>{isMoreTabActive ? activeMoreTab?.label : 'More'}</span>
-                  {isMoreTabActive && activeMoreTab && counts[activeMoreTab.id] > 0 ? (
-                    <span className="tabular-nums text-2xs px-1 py-0.1 rounded-full font-bold bg-accent/10 text-accent">
-                      {counts[activeMoreTab.id]}
-                    </span>
-                  ) : !isMoreTabActive && moreTotalCount > 0 ? (
-                    <span className="tabular-nums text-2xs px-1 py-0.1 rounded-full font-bold bg-surface-3 text-ink-3">
-                      {moreTotalCount}
-                    </span>
-                  ) : null}
-                  <ChevronDown className="w-2.5 h-2.5 opacity-60 shrink-0" />
-                </button>
+          {/* Sort & Filter Popover Trigger */}
+          <div ref={filterRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label={`Sort and filter: ${SORT_LABELS[sortBy].label}`}
+              aria-expanded={showFilters}
+              title="Sort and filter"
+              className={cn(
+                PILL,
+                hasActiveFilters && 'border-accent-line bg-accent-soft text-accent'
+              )}
+            >
+              <span className="truncate max-w-[120px]">{SORT_LABELS[sortBy].label}</span>
+              <ArrowUpDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />}
+            </button>
 
-                {showMoreTabs && (
-                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-44 p-1.5 rounded-xl border border-line bg-surface shadow-xl animate-pop text-left space-y-0.5">
-                    {MORE_STATUS_TABS.map((tab) => (
+            {/* Filter Popover Menu */}
+            {showFilters && (
+              <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(18rem,calc(100vw-1.5rem))] p-3.5 rounded-2xl border border-line bg-surface shadow-2xl animate-pop text-left">
+                {/* Sort Order Selector */}
+                <div className="mb-3">
+                  <div className="flex items-center gap-1 text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
+                    <ArrowUpDown className="w-3 h-3 text-accent" />
+                    Sort Order
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(Object.keys(SORT_LABELS) as SortOption[]).map((key) => (
                       <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          setShowMoreTabs(false);
-                          if (selectedIds.size > 0) setSelectedIds(new Set());
-                        }}
+                        key={key}
+                        onClick={() => setSortBy(key)}
                         className={cn(
-                          'w-full px-2.5 py-2.5 md:py-1.5 rounded-lg text-ui md:text-2xs font-medium transition-all flex items-center justify-between cursor-pointer',
-                          activeTab === tab.id
-                            ? 'bg-accent/10 text-accent font-bold'
-                            : 'text-ink-2 hover:bg-surface-2'
+                          'px-2 py-1.5 rounded-lg text-2xs font-medium transition-all text-left border',
+                          sortBy === key
+                            ? 'bg-accent text-accent-ink border-accent font-bold shadow-xs'
+                            : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border-line/60'
                         )}
                       >
-                        <span>{tab.label}</span>
-                        <span className="tabular-nums text-2xs px-1.5 py-0.2 rounded-full font-bold bg-surface-2 text-ink-3 border border-line/40">
-                          {counts[tab.id]}
-                        </span>
+                        <div className="leading-tight">{SORT_LABELS[key].label}</div>
                       </button>
                     ))}
                   </div>
+                </div>
+
+                {/* Channel Selector */}
+                <div className="mb-3 pt-2.5 border-t border-line">
+                  <div className="text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
+                    Channel
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CHANNELS.map((ch) => (
+                      <button
+                        key={ch.value}
+                        onClick={() => setChannelFilter(ch.value)}
+                        className={cn(
+                          'px-2.5 h-6 rounded-lg text-2xs font-semibold transition-all',
+                          channelFilter === ch.value
+                            ? 'bg-ink text-ink-inv shadow-xs'
+                            : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
+                        )}
+                      >
+                        {ch.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Tag Selector */}
+                {availableTags.length > 0 && (
+                  <div className="mb-3 pt-2.5 border-t border-line">
+                    <div className="text-2xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">
+                      Tag
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                      <button
+                        onClick={() => setSelectedTagFilter('all')}
+                        className={cn(
+                          'px-2 h-5.5 rounded-lg text-2xs font-semibold transition-all',
+                          selectedTagFilter === 'all'
+                            ? 'bg-ink text-ink-inv'
+                            : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
+                        )}
+                      >
+                        All
+                      </button>
+                      {availableTags.map((tag) => (
+                        <button
+                          key={tag}
+                          onClick={() => setSelectedTagFilter(tag)}
+                          className={cn(
+                            'px-2 h-5.5 rounded-lg text-2xs font-semibold transition-all flex items-center gap-1',
+                            selectedTagFilter === tag
+                              ? 'bg-accent text-accent-ink'
+                              : 'bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line/60'
+                          )}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {hasActiveFilters && (
+                  <div className="pt-2 border-t border-line/80 flex justify-end">
+                    <button
+                      onClick={() => {
+                        setSortBy('newest');
+                        setChannelFilter('all');
+                        setSelectedTagFilter('all');
+                      }}
+                      className="text-2xs font-semibold text-accent hover:underline"
+                    >
+                      Reset filters
+                    </button>
+                  </div>
                 )}
               </div>
-            );
-          })()}
+            )}
+          </div>
         </div>
       </div>
 
@@ -1337,31 +1287,34 @@ export function ConversationList({
                 type="no-search-results"
                 title="No matching threads"
                 description={`No conversations matched "${searchQuery}". Try another keyword or clear your query.`}
-                actionLabel="Clear Search"
+                actionLabel="Clear search"
                 onAction={() => setSearchQuery('')}
               />
             ) : (
               <EmptyState
                 type="no-conversations"
+                icon={<MessagesSquare className="w-12 h-12 text-ink-3" strokeWidth={1.5} aria-hidden="true" />}
                 title={
-                  activeTab === 'resolved'
+                  activeStatus === 'resolved'
                     ? 'No resolved conversations'
-                    : activeTab === 'waiting'
-                    ? 'No waiting customers'
-                    : activeTab === 'unassigned'
+                    : activeView === 'waiting'
+                    ? 'No one is waiting'
+                    : activeView === 'unassigned'
                     ? 'Nothing unassigned'
-                    : activeTab === 'mine'
+                    : activeView === 'mine'
                     ? 'Nothing assigned to you'
-                    : 'Inbox zero'
+                    : 'No conversations'
                 }
                 description={
                   hasActiveFilters
                     ? 'No conversations match the currently selected filters.'
+                    : activeStatus === 'open' && statusCounts.resolved > 0
+                    ? 'You are all caught up. Resolved conversations are under the status menu.'
                     : 'When visitors send a message on your site, conversations appear here live.'
                 }
                 actionLabel={
                   hasActiveFilters
-                    ? 'Reset Filters'
+                    ? 'Reset filters'
                     : onOpenSimulator
                     ? 'Send yourself a test chat'
                     : undefined

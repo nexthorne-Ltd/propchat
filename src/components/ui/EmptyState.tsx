@@ -28,6 +28,8 @@ interface EmptyStateProps {
   quickTags?: string[];
   onSelectTag?: (tag: string) => void;
   className?: string;
+  /** Replaces the preset illustration, e.g. a plain line icon. */
+  icon?: React.ReactNode;
 }
 
 export function EmptyState({
@@ -41,6 +43,7 @@ export function EmptyState({
   quickTags,
   onSelectTag,
   className = '',
+  icon,
 }: EmptyStateProps) {
   // Preset configurations
   let defaultIcon = <Inbox className="w-8 h-8 text-ink-3" />;
@@ -101,7 +104,7 @@ export function EmptyState({
     <div
       className={`flex flex-col items-center justify-center text-center p-8 max-w-sm mx-auto select-none ${className}`}
     >
-      <div className="mb-4 flex items-center justify-center">{defaultIcon}</div>
+      <div className="mb-4 flex items-center justify-center">{icon ?? defaultIcon}</div>
 
       <h3 className="text-md font-semibold text-ink tracking-tight mb-1.5">
         {finalTitle}

@@ -2239,7 +2239,7 @@ export function ChatThread({
     : null;
 
   return (
-    <div className="@container/thread flex-1 min-w-0 h-[var(--app-vvh,100dvh)] flex flex-col bg-canvas overflow-x-hidden">
+    <div className="@container/thread flex-1 min-w-0 h-full flex flex-col bg-surface overflow-x-hidden">
       {/* ── Header ── */}
       <header className="shrink-0 px-3 sm:px-4 py-1.5 min-h-[46px] flex items-center justify-between gap-2 border-b border-line bg-surface max-w-full overflow-hidden">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">

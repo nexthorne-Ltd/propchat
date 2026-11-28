@@ -178,7 +178,7 @@ export function LiveVisitorsRadar({
     : '';
 
   return (
-    <div className="flex-1 min-w-0 h-screen flex flex-col bg-canvas">
+    <div className="flex-1 min-w-0 h-full flex flex-col bg-canvas">
       {/* Header */}
       <header className="shrink-0 px-7 h-16 flex items-center justify-between gap-4 border-b border-line bg-surface">
         <div className="min-w-0 flex items-center gap-3">
