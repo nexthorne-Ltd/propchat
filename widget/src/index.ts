@@ -23,6 +23,7 @@ import {
   type GuidedState,
 } from '../../src/lib/widget/guided-flow';
 import { normalizeBotPersonas, personaFor, personaInitial, type BotPersona } from '../../src/lib/widget/bot-personas';
+import { normalizeLauncherOffer, offerIsLive, offerKey, type LauncherOffer } from '../../src/lib/widget/launcher-offer';
 
 // The bare domain answers every request with a 308 to www. A script follows
 // it, but the CORS preflight of an API call does not, so embeds loading
@@ -207,6 +208,8 @@ class ZentryWidget {
   private guidedBusy = false;
   /** Settings → Chat widget → Bot names & avatars; empty = the brand look. */
   private botPersonas: BotPersona[] = [];
+  /** The promotion above the launcher (Settings → Chat widget → Offer banner). */
+  private launcherOffer: LauncherOffer | null = null;
   /** The Messages tab shows the visitor's conversations instead of one thread. */
   private convListOpen = false;
   private csatRated: boolean = false;
@@ -533,6 +536,8 @@ class ZentryWidget {
         this.prechat = normalizePrechat(data.navbar_trigger_config?.prechat);
         this.guidedFlow = normalizeGuidedFlow(data.navbar_trigger_config?.guided_flow);
         this.botPersonas = normalizeBotPersonas(data.navbar_trigger_config?.bot_personas);
+        this.launcherOffer = normalizeLauncherOffer(data.navbar_trigger_config?.launcher_offer);
+        this.renderLauncherOffer();
         this.applyPrechatConfig();
         if (data.greeting_title) this.config.greetingTitle = data.greeting_title;
         if (typeof data.show_help_tab === 'boolean') {
@@ -2708,6 +2713,14 @@ class ZentryWidget {
     `;
     this.shadow.appendChild(popup);
 
+    // Offer banner above the launcher; filled by renderLauncherOffer once the
+    // workspace config arrives.
+    const offerEl = document.createElement('div');
+    offerEl.className = 'chatify-offer';
+    offerEl.id = 'chatifyOffer';
+    offerEl.style.display = 'none';
+    this.shadow.appendChild(offerEl);
+
     // Intercom Messenger 2.0 Multi-Tab Window
     const chatWindow = document.createElement('div');
     chatWindow.className = 'chatify-window';
@@ -4044,6 +4057,92 @@ class ZentryWidget {
         animation: chatifyPopupSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
 
+      /* Offer banner above the launcher (Settings → Chat widget → Offer banner). */
+      .chatify-offer {
+        position: fixed;
+        ${left ? `left: ${offsetSide}px;` : `right: ${offsetSide}px;`}
+        bottom: ${popupBottom}px;
+        width: 330px;
+        max-width: calc(100vw - 40px);
+        z-index: ${zIndex - 6};
+        animation: chatifyPopupSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      .chatify-offer-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 16px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, var(--w-brand), var(--w-brand-2));
+        color: var(--w-on-brand);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 34px rgba(11, 11, 15, 0.28);
+        text-decoration: none;
+        font-family: inherit;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+      .chatify-offer-card:hover { transform: translateY(-1px); box-shadow: 0 18px 40px rgba(11, 11, 15, 0.34); }
+      .chatify-offer-card:focus-visible { outline: 2px solid var(--w-on-brand); outline-offset: 2px; }
+      .chatify-offer-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .chatify-offer-foot { justify-content: space-between; }
+      .chatify-offer-badge {
+        flex-shrink: 0;
+        background: #ffffff;
+        color: #0b0b0f;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .chatify-offer-title {
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.25;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The coupon is always red, whatever the brand colour. */
+      .chatify-offer-coupon {
+        background: #e5484d;
+        color: #ffffff;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .chatify-offer-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .chatify-offer-close {
+        position: absolute;
+        top: -8px;
+        ${left ? 'right: -8px;' : 'left: -8px;'}
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        border: 1px solid rgba(11, 11, 15, 0.12);
+        background: #ffffff;
+        color: #3c3c43;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(11, 11, 15, 0.2);
+        padding: 0;
+      }
+      .chatify-offer-close:hover { color: #0b0b0f; }
+
       @keyframes chatifyPopupSlideIn {
         0% {
           opacity: 0;
@@ -4672,6 +4771,14 @@ class ZentryWidget {
           right: 12px !important;
           width: auto !important;
           max-width: calc(100vw - 24px) !important;
+          bottom: ${offsetBottom + 64}px !important;
+        }
+
+        .chatify-offer {
+          left: 16px !important;
+          right: 16px !important;
+          width: auto !important;
+          max-width: none !important;
           bottom: ${offsetBottom + 64}px !important;
         }
 
@@ -7720,6 +7827,7 @@ class ZentryWidget {
     if (this.container) {
       this.container.classList.toggle('widget-is-open', this.isOpen);
     }
+    this.updateLauncherOfferVisibility();
 
     if (win && openIcon && closeIcon) {
       if (this.isOpen) {
@@ -8226,6 +8334,7 @@ class ZentryWidget {
 
     popup.classList.remove('closing');
     popup.style.display = 'flex';
+    this.updateLauncherOfferVisibility();
   }
 
   public hideMessagePopup(animate: boolean = true) {
@@ -8235,6 +8344,7 @@ class ZentryWidget {
     if (!animate) {
       popup.style.display = 'none';
       popup.classList.remove('closing');
+      this.updateLauncherOfferVisibility();
       return;
     }
 
@@ -8244,7 +8354,75 @@ class ZentryWidget {
       popup.style.display = 'none';
       popup.classList.remove('closing');
       this.popupCloseTimer = null;
+      this.updateLauncherOfferVisibility();
     }, 200);
+  }
+
+  /*
+   * The offer banner (Settings → Chat widget → Offer banner). Built from the
+   * workspace config with every value escaped; the link is https only
+   * (normalizeLauncherOffer, then safeUrl) and opens in a new tab without an
+   * opener. A visitor who closes it doesn't see that offer again in this
+   * browser; a changed offer has a new key, so it shows again.
+   */
+  private offerClosedKey(): string | null {
+    if (!this.launcherOffer) return null;
+    const ws = this.config.workspaceId ? this.config.workspaceId.slice(0, 8) : 'default';
+    return `zentry_offer_closed_${ws}_${offerKey(this.launcherOffer)}`;
+  }
+
+  private renderLauncherOffer() {
+    const el = this.shadow?.getElementById('chatifyOffer');
+    const offer = this.launcherOffer;
+    if (!el) return;
+    const url = offer && offerIsLive(offer) ? this.safeUrl(offer.url, false) : '';
+    if (!offer || !url) {
+      el.innerHTML = '';
+      el.style.display = 'none';
+      return;
+    }
+    el.innerHTML = `
+      <a class="chatify-offer-card" href="${url}" target="_blank" rel="noopener noreferrer">
+        <span class="chatify-offer-row">
+          ${offer.badge ? `<span class="chatify-offer-badge">${this.escapeHTML(offer.badge)}</span>` : ''}
+          <span class="chatify-offer-title">${this.escapeHTML(offer.title)}</span>
+        </span>
+        <span class="chatify-offer-row chatify-offer-foot">
+          ${offer.coupon ? `<span class="chatify-offer-coupon">${this.escapeHTML(offer.coupon)}</span>` : '<span></span>'}
+          <span class="chatify-offer-cta">${this.escapeHTML(offer.cta_label)}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+          </span>
+        </span>
+      </a>
+      <button type="button" class="chatify-offer-close" aria-label="Close offer" title="Close">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    `;
+    el.querySelector('.chatify-offer-close')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const key = this.offerClosedKey();
+      try {
+        if (key) localStorage.setItem(key, '1');
+      } catch {}
+      this.updateLauncherOfferVisibility();
+    });
+    this.updateLauncherOfferVisibility();
+  }
+
+  /** Shown only while the chat is closed, no message preview is up, and the visitor hasn't closed it. */
+  private updateLauncherOfferVisibility() {
+    const el = this.shadow?.getElementById('chatifyOffer');
+    if (!el) return;
+    const popup = this.shadow?.getElementById('chatifyMessagePopup');
+    const popupUp = Boolean(popup && popup.style.display !== 'none');
+    let closed = false;
+    try {
+      const key = this.offerClosedKey();
+      closed = Boolean(key && localStorage.getItem(key));
+    } catch {}
+    const show = Boolean(el.innerHTML.trim()) && !this.isOpen && !popupUp && !closed;
+    el.style.display = show ? 'block' : 'none';
   }
 
   public dismissMessagePopup() {

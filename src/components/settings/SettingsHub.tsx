@@ -55,6 +55,7 @@ import { TagsSettings } from './TagsSettings';
 import { PrechatSettings } from './PrechatSettings';
 import { GuidedFlowSettings } from './GuidedFlowSettings';
 import { BotPersonasSettings } from './BotPersonasSettings';
+import { LauncherOfferSettings } from './LauncherOfferSettings';
 import { TicketFieldsSettings } from './TicketFieldsSettings';
 import { WebhooksSettings } from './WebhooksSettings';
 import { ApiKeysPanel } from './ApiKeysPanel';
@@ -454,6 +455,8 @@ function Page({
       return <PrechatSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
     case 'widget:bots':
       return <BotPersonasSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
+    case 'widget:offer':
+      return <LauncherOfferSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
     case 'widget:guided':
       return <GuidedFlowSettings workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />;
 

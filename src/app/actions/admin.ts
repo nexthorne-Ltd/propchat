@@ -21,6 +21,7 @@ import { LAUNCHER_ICONS, isHexColor, isWidgetColorMode, isWidgetDesign } from '@
 import { normalizePrechat } from '@/lib/widget/prechat';
 import { guidedFlowProblems, normalizeGuidedFlow } from '@/lib/widget/guided-flow';
 import { normalizeBotPersonas } from '@/lib/widget/bot-personas';
+import { normalizeLauncherOffer } from '@/lib/widget/launcher-offer';
 import { userError } from '@/lib/errors/user-error';
 import { refreshHelpCenter } from '@/lib/help/refresh';
 import { cleanHelpTheme } from '@/lib/help/theme';
@@ -593,6 +594,37 @@ export async function updateBotPersonasAction(workspaceId: string, personas: unk
     .single();
   if (error) throw userError(error.message);
   return { success: true, workspace: updated as Workspace, personas: clean };
+}
+
+/*
+ * The offer banner above the widget launcher (Settings → Chat widget → Offer
+ * banner). Cleaned by normalizeLauncherOffer (https links only) and merged
+ * into navbar_trigger_config like the bot personas, so other widget settings
+ * stored there are kept.
+ */
+export async function updateLauncherOfferAction(workspaceId: string, offer: unknown) {
+  await assertSettingNotLocked(workspaceId, 'widget_appearance');
+  await assertAdminUser(workspaceId);
+  const clean = normalizeLauncherOffer(offer);
+  if (clean.enabled && !clean.title) throw userError('Add a headline for the offer.');
+  if (clean.enabled && !clean.url) throw userError('Add the Claim link: a full https:// address.');
+  const supabase = await createClient();
+
+  const { data: current, error: readError } = await supabase
+    .from('workspaces')
+    .select('navbar_trigger_config')
+    .eq('id', workspaceId)
+    .single();
+  if (readError) throw userError(readError.message);
+
+  const { data: updated, error } = await supabase
+    .from('workspaces')
+    .update({ navbar_trigger_config: { ...((current?.navbar_trigger_config as Record<string, unknown>) || {}), launcher_offer: clean } })
+    .eq('id', workspaceId)
+    .select()
+    .single();
+  if (error) throw userError(error.message);
+  return { success: true, workspace: updated as Workspace, offer: clean };
 }
 
 export async function dismissNavbarPromptAction(workspaceId: string) {
