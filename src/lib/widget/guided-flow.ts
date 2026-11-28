@@ -115,7 +115,6 @@ export const DEFAULT_GUIDED_FLOW: GuidedFlow = {
         { label: 'Trading rules', then: { step: 'rules_stage' } },
         { label: 'Pricing & plans', then: { step: 'pricing' } },
         { label: 'Payment issue', then: { step: 'order_id' } },
-        { label: 'Something else', then: { end: 'ask', prompt: 'Sure. Tell us what you need and we will help.' } },
       ],
     },
     {
@@ -127,7 +126,6 @@ export const DEFAULT_GUIDED_FLOW: GuidedFlow = {
         { label: 'Payouts', then: { end: 'ask', prompt: 'Tell us about your payout: which account, and what is happening?' } },
         { label: 'Payment issue', then: { step: 'order_id' } },
         { label: 'Account problem', then: { end: 'ask', prompt: 'Tell us your account login and what you are facing.' } },
-        { label: 'Something else', then: { end: 'ask', prompt: 'Sure. Tell us what you need and we will help.' } },
       ],
     },
     {
