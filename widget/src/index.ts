@@ -2499,8 +2499,9 @@ class ZentryWidget {
       .chatify-icon-btn { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
       .chatify-card { border-radius: 14px; }
       .chatify-primary-cta { border-radius: 10px; }
-      .chatify-launcher { background: #0d0d12; color: #ffffff; box-shadow: 0 0 0 2px var(--w-brand), 0 10px 26px rgba(11,11,15,.32); }
-      .chatify-launcher:hover { box-shadow: 0 0 0 2px var(--w-brand), 0 16px 34px rgba(11,11,15,.4); }
+      /* The launcher keeps the workspace's own colour here too: a black
+         button looked like a different product on most customer sites. */
+      .chatify-launcher { background: linear-gradient(135deg, var(--w-brand), var(--w-brand-2)); color: var(--w-on-brand); }
       `;
     }
     if (design === 'compact') {
@@ -2526,7 +2527,7 @@ class ZentryWidget {
       .chatify-launcher .chatify-launcher-label { display: inline; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
       .chatify-launcher.widget-is-open { width: 50px; min-width: 50px; padding: 0; }
       .chatify-launcher.widget-is-open .chatify-launcher-label { display: none; }
-      .chatify-launcher-icon.chatify-preset-icon, .chatify-preset-icon svg { width: 22px; height: 22px; }
+      .chatify-launcher-icon.chatify-preset-icon, .chatify-launcher .chatify-preset-icon svg { width: 22px; height: 22px; }
       `;
     }
     if (design === 'livechat') {
@@ -3818,8 +3819,9 @@ class ZentryWidget {
     const offsetBottom = typeof this.config.offsetBottom === 'number' ? this.config.offsetBottom : 20;
     const offsetSide = typeof this.config.offsetSide === 'number' ? this.config.offsetSide : 20;
     const zIndex = typeof this.config.zIndex === 'number' ? this.config.zIndex : 2147483000;
-    const popupBottom = offsetBottom + 66;
-    const windowBottom = offsetBottom + 68;
+    // The launcher is 64px; popups, the offer and the window sit just above it.
+    const popupBottom = offsetBottom + 74;
+    const windowBottom = offsetBottom + 76;
 
     return `
       :host {
@@ -3911,8 +3913,10 @@ class ZentryWidget {
         position: fixed;
         ${left ? `left: ${offsetSide}px;` : `right: ${offsetSide}px;`}
         bottom: ${offsetBottom}px;
-        width: 56px;
-        height: 56px;
+        /* 64px with a 32px icon: big enough to find at a glance, in the
+           brand colour the workspace chose, with a soft inner highlight. */
+        width: 64px;
+        height: 64px;
         border-radius: 50%;
         border: none;
         background: var(--w-brand);
@@ -3920,7 +3924,7 @@ class ZentryWidget {
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 8px 24px var(--w-brand-a28), 0 2px 8px rgba(11,11,15,.16);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 28px var(--w-brand-a28), 0 2px 8px rgba(11,11,15,.18);
         z-index: ${zIndex};
         transition: transform .28s var(--w-spring), box-shadow .2s var(--w-ease);
       }
@@ -3987,14 +3991,16 @@ class ZentryWidget {
 
       /* A preset icon: crisp at 28px, no shadow (it blurred the edges). */
       .chatify-launcher-icon.chatify-preset-icon {
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         filter: none;
         display: flex;
         align-items: center;
         justify-content: center;
       }
-      .chatify-preset-icon svg { display: block; width: 28px; height: 28px; }
+      /* Scoped to the launcher so the generic ".chatify-launcher svg" size below
+         (meant for the close cross) cannot shrink the icon. */
+      .chatify-launcher .chatify-preset-icon svg { display: block; width: 32px; height: 32px; }
 
       /* A workspace logo fills the whole launcher on white, so any logo
          (square, round, transparent) reads as a finished button. */
@@ -4016,8 +4022,8 @@ class ZentryWidget {
       }
 
       .chatify-launcher svg {
-        width: 25px;
-        height: 25px;
+        width: 26px;
+        height: 26px;
         fill: currentColor;
         transition: transform .25s var(--w-ease), opacity .18s var(--w-ease);
       }
@@ -4771,7 +4777,7 @@ class ZentryWidget {
           right: 12px !important;
           width: auto !important;
           max-width: calc(100vw - 24px) !important;
-          bottom: ${offsetBottom + 64}px !important;
+          bottom: ${offsetBottom + 72}px !important;
         }
 
         .chatify-offer {
@@ -4779,7 +4785,7 @@ class ZentryWidget {
           right: 16px !important;
           width: auto !important;
           max-width: none !important;
-          bottom: ${offsetBottom + 64}px !important;
+          bottom: ${offsetBottom + 72}px !important;
         }
 
         /* 16px stops iOS from zooming the page when a field is focused. */
