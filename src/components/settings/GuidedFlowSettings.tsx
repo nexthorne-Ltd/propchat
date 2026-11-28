@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import { ArrowDown, ArrowUp, ExternalLink, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
@@ -317,7 +317,10 @@ export function GuidedFlowSettings({ workspace, onWorkspaceUpdated }: { workspac
           </Button>
         </div>
 
-        <GuidedPreview flow={flow} />
+        <div className="space-y-3 h-fit lg:sticky lg:top-4">
+          <GuidedPreview flow={flow} />
+          <DemoPageLink workspaceId={workspace.id} dirty={dirty} />
+        </div>
       </div>
 
       <SaveBar
@@ -336,6 +339,39 @@ export function GuidedFlowSettings({ workspace, onWorkspaceUpdated }: { workspac
 }
 
 /** Click through the draft the way a visitor would. Nothing is saved. */
+/**
+ * Opens /demo.html on the host the dashboard is on (localhost while
+ * developing, the live domain otherwise) with this workspace, so the real
+ * widget can be tried end to end. It reads the saved questions, not the draft.
+ */
+const noSubscribe = () => () => {};
+
+function DemoPageLink({ workspaceId, dirty }: { workspaceId: string; dirty: boolean }) {
+  // The page's own host; empty while rendering on the server.
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => '');
+  const href = `${origin}/demo.html?workspaceId=${encodeURIComponent(workspaceId)}`;
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-4 space-y-2">
+      <div className="text-ui font-semibold text-ink">Try it in the real widget</div>
+      <p className="text-xs text-ink-2">
+        Opens the demo page with this workspace&apos;s chat widget. Chats you start there show up in your inbox.
+      </p>
+      {dirty && <p className="text-xs text-warn">Save first: the demo page uses the saved questions.</p>}
+      <a
+        href={origin ? href : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled={!origin || undefined}
+        className="btn btn-secondary btn-sm w-full"
+      >
+        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+        Open demo page
+      </a>
+      {origin && <p className="text-2xs text-ink-3 break-all">{href}</p>}
+    </div>
+  );
+}
+
 function GuidedPreview({ flow }: { flow: GuidedFlow }) {
   const [state, setState] = useState<GuidedState | null>(() => guidedStart(normalizeGuidedFlow(flow)));
   const [ended, setEnded] = useState<string | null>(null);
@@ -368,7 +404,7 @@ function GuidedPreview({ flow }: { flow: GuidedFlow }) {
   };
 
   return (
-    <div aria-label="Preview" className="rounded-2xl border border-line bg-canvas p-4 h-fit lg:sticky lg:top-4 space-y-3">
+    <div aria-label="Preview" className="rounded-2xl border border-line bg-canvas p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="text-2xs font-semibold uppercase tracking-wide text-ink-3">Preview</div>
         <Button variant="ghost" size="xs" onClick={restart}>
