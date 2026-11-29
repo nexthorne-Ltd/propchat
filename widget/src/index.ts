@@ -7,7 +7,7 @@ import { normalizePrechat, prechatAsksNothing, type PrechatConfig, type PrechatF
 import { isChatFirstDesign, isHexColor, isWidgetColorMode, isWidgetDesign, launcherIcon, type WidgetColorMode, type WidgetDesignId } from '../../src/lib/widget/launcher-icons';
 import { formatMarkdownToHtml } from '../../src/lib/widget/article-markdown';
 import { DEFAULT_BRAND_COLOR } from '../../src/lib/brand';
-import { OPENING_MENU, OPENING_MENU_QUESTION } from '../../src/lib/ai/opening-menu';
+import { HUMAN_REQUEST_TEXT, OPENING_MENU, OPENING_MENU_QUESTION } from '../../src/lib/ai/opening-menu';
 import {
   DEFAULT_GUIDED_FLOW,
   GUIDED_LIMITS,
@@ -29,6 +29,8 @@ import { normalizeLauncherOffer, offerIsLive, offerKey, type LauncherOffer } fro
 // it, but the CORS preflight of an API call does not, so embeds loading
 // https://zen-try.site/widget.js saved messages while the bot was never asked.
 const DEFAULT_API_URL = 'https://www.zen-try.site';
+/** How long the "Connecting you to an agent" loader waits for the hand-off to land. */
+const HUMAN_REQUEST_LOADER_MS = 45_000;
 /** Hosts that only redirect to DEFAULT_API_URL; API calls go there directly. */
 const LEGACY_API_HOSTS = new Set(['chat-system-wabd.vercel.app', 'zen-try.site']);
 const DEFAULT_SUPABASE_URL ='https://vfjsaynnubxywdbevxtx.supabase.co';
@@ -179,6 +181,8 @@ class ZentryWidget {
   private visitorId: string;
   private conversationId: string | null = null;
   private conversationStatus: string = 'open';
+  /** When the visitor pressed "Connect me to a real agent" (0 = not pressed). */
+  private humanRequestedAt = 0;
   private visitorName: string = '';
   private visitorEmail: string = '';
 
@@ -6539,11 +6543,116 @@ class ZentryWidget {
         animation: w-rise .3s var(--w-ease) both;
         position: relative;
         overflow: hidden;
+        /* The chat body is a flex column and overflow:hidden drops the
+           card's minimum height to zero, so without this it was squashed
+           into a clipped pill whenever the thread was long. */
+        flex-shrink: 0;
       }
 
+      /* Waiting for a person: a centred card with a spinner ring, the way a
+         support desk shows a queue, not a squeezed banner. */
       .chatify-handover-card.connecting {
-        border-left: 3.5px solid var(--w-brand);
-        background: linear-gradient(to right, var(--w-brand-a08), var(--w-surface));
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+        padding: 20px 16px 18px;
+        border-radius: var(--w-r-lg, 16px);
+        background: var(--w-surface);
+      }
+      .chatify-handover-card.connecting .chatify-handover-title-row {
+        justify-content: center;
+      }
+      .chatify-handover-card.connecting .chatify-handover-title {
+        font-size: 14px;
+      }
+      .chatify-handover-card.connecting .chatify-handover-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .chatify-handover-loader {
+        position: relative;
+        width: 52px;
+        height: 52px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .chatify-handover-loader::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2.5px solid var(--w-brand-a08);
+        border-top-color: var(--w-brand);
+        animation: chatifySpin 0.9s linear infinite;
+      }
+      .chatify-handover-loader-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--w-brand-a08);
+        color: var(--w-brand);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .chatify-handover-team {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 2px;
+        font-size: 11.5px;
+        color: var(--w-ink-2);
+      }
+      .chatify-handover-team .chatify-handover-faces { padding-left: 8px; }
+      .chatify-handover-team .chatify-handover-face {
+        width: 24px;
+        height: 24px;
+        font-size: 9px;
+      }
+      .chatify-handover-online {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #10b981;
+        display: inline-block;
+        margin-right: 4px;
+      }
+
+      /* "Connect me to a real agent" under the bot's latest answer. */
+      .chatify-human-cta {
+        align-self: flex-start;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 2px 0 4px 38px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--w-line);
+        background: var(--w-surface);
+        color: var(--w-ink);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color .15s, background .15s, transform .15s;
+        animation: w-rise .3s var(--w-ease) both;
+      }
+      .chatify-human-cta svg { color: var(--w-brand); flex-shrink: 0; }
+      .chatify-human-cta:hover {
+        border-color: var(--w-brand);
+        background: var(--w-brand-a08);
+      }
+      .chatify-human-cta:active { transform: scale(.98); }
+      .chatify-human-cta:focus-visible {
+        outline: 2px solid var(--w-brand);
+        outline-offset: 2px;
       }
 
       .chatify-handover-card.connected {
@@ -7291,6 +7400,8 @@ class ZentryWidget {
     });
 
     if (guidedState) this.renderGuidedStep(stage, guidedState);
+
+    this.renderHumanRequestState(stage, Boolean(guidedState));
 
     const isClosed = this.conversationStatus === 'closed';
     if (isClosed) {
@@ -8263,25 +8374,105 @@ class ZentryWidget {
       return card;
     }
 
+    return this.renderConnectingCard(
+      this.checkIsOnline()
+        ? `You're next in line. ${this.escapeHTML(this.getReplyTimeText())}.${emailText}`
+        : `Our team is away right now. We'll reply here as soon as someone is back.${emailText}`,
+      msg.id,
+    );
+  }
+
+  /**
+   * The "waiting for a person" card: a spinner ring, a plain title, the
+   * wait, and who on the team is around. Also shown the moment the visitor
+   * presses "Connect me to a real agent", before the hand-off is stored.
+   */
+  private renderConnectingCard(subHtml: string, msgId?: string): HTMLElement {
+    const card = document.createElement('div');
+    if (msgId) card.setAttribute('data-handover-msg-id', msgId);
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
+    card.className = 'chatify-handover-card connecting';
+
     // Online agents first: they are the ones who might pick this up.
+    const online = this.workspaceAgents.filter((a) => a.status === 'online');
     const faces = [...this.workspaceAgents]
       .sort((a, b) => Number(b.status === 'online') - Number(a.status === 'online'))
       .slice(0, 3);
-    const facesHtml = faces.length
-      ? faces.map((a) => `<span class="chatify-handover-face">${this.agentAvatarHtml(a)}</span>`).join('')
-      : `<span class="chatify-handover-face"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>`;
-    const sub = this.checkIsOnline()
-      ? `You're next in line. ${this.escapeHTML(this.getReplyTimeText())}.${emailText}`
-      : `Our team is away right now. We'll reply here as soon as someone is back.${emailText}`;
+    const teamHtml = faces.length
+      ? `<div class="chatify-handover-team"><div class="chatify-handover-faces" aria-hidden="true">${faces
+          .map((a) => `<span class="chatify-handover-face">${this.agentAvatarHtml(a)}</span>`)
+          .join('')}</div>` +
+        (online.length
+          ? `<span><span class="chatify-handover-online" aria-hidden="true"></span>${online.length === 1 ? '1 agent' : `${online.length} agents`} online</span>`
+          : '<span>Support team</span>') +
+        '</div>'
+      : '';
 
-    card.className = 'chatify-handover-card connecting';
     card.innerHTML =
-      `<div class="chatify-handover-faces" aria-hidden="true">${facesHtml}</div>` +
-      `<div class="chatify-handover-content"><div class="chatify-handover-title-row"><span class="chatify-handover-title">Connecting you to a human agent</span>` +
-      `<span class="chatify-handover-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>` +
-      `<p class="chatify-handover-sub">${sub}</p></div>` +
-      `<span class="chatify-handover-progress" aria-hidden="true"></span>`;
+      `<div class="chatify-handover-loader" aria-hidden="true"><span class="chatify-handover-loader-icon">` +
+      `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-3a9 9 0 0 1 18 0v3"></path><path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"></path><path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"></path></svg>` +
+      `</span></div>` +
+      `<div class="chatify-handover-content"><div class="chatify-handover-title-row"><span class="chatify-handover-title">Connecting you to an agent</span></div>` +
+      `<p class="chatify-handover-sub">${subHtml}</p></div>` +
+      teamHtml;
     return card;
+  }
+
+  /**
+   * The tail of the thread around a request for a person: the loader from
+   * the moment the button is pressed until the hand-off (or any answer)
+   * lands, otherwise the button under the bot's latest answer while nobody
+   * from the team is in the chat.
+   */
+  private renderHumanRequestState(stage: HTMLElement, guided: boolean) {
+    const visible = this.messages.filter((m) => !m.is_internal);
+    const last = visible[visible.length - 1];
+
+    if (this.humanRequestedAt) {
+      const answered = last && last.sender_type !== 'visitor';
+      if (!answered && Date.now() - this.humanRequestedAt < HUMAN_REQUEST_LOADER_MS) {
+        stage.appendChild(this.renderConnectingCard('Finding the next available agent for you…'));
+        return;
+      }
+      this.humanRequestedAt = 0;
+    }
+
+    if (
+      guided ||
+      !last ||
+      last.sender_type !== 'ai' ||
+      (last.metadata as any)?.is_welcome ||
+      this.isHandoverMessage(last) ||
+      this.conversationStatus === 'closed' ||
+      this.isWaitingForAgent() ||
+      visible.some((m) => this.isHumanReply(m))
+    ) {
+      return;
+    }
+    stage.appendChild(this.renderHumanCta());
+  }
+
+  /**
+   * "Connect me to a real agent" under the bot's latest answer. It sends a
+   * plain request the intent rules read as wants_human, so the hand-off goes
+   * through the same server path as typing it.
+   */
+  private renderHumanCta(): HTMLElement {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chatify-human-cta';
+    btn.innerHTML =
+      `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"></path><path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"></path><path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"></path></svg>` +
+      `<span>Connect me to a real agent</span>`;
+    btn.addEventListener('click', () => {
+      if (this.humanRequestedAt) return;
+      this.humanRequestedAt = Date.now();
+      // If no answer comes, the loader must not spin forever.
+      setTimeout(() => this.renderMessages(), HUMAN_REQUEST_LOADER_MS + 100);
+      this.sendMessage(HUMAN_REQUEST_TEXT);
+    });
+    return btn;
   }
 
   /** "Sara joined the conversation", above that person's first reply. */

@@ -39,6 +39,15 @@ http.createServer(async (req, res) => {
     calls.push({ autoRespond: args });
     // Stands in for the real bot: shows what it would be asked.
     const asked = messages.find((m) => m.id === args.message_id);
+    // A request for a person hands over after a short wait, so the
+    // "Connecting you to an agent" loader can be seen.
+    if (asked && /real agent|human|person/i.test(asked.content || '')) {
+      await new Promise((r) => setTimeout(r, 2500));
+      if (!messages.some((m) => m.reply_to_message_id === asked.id)) {
+        msg({ sender_type: 'ai', reply_to_message_id: asked.id, content: "We've passed this to our team.", metadata: { system_event: 'handover' } });
+      }
+      return send(200, { replied: true });
+    }
     if (asked && !messages.some((m) => m.reply_to_message_id === asked.id)) {
       const g = asked.metadata?.guided;
       const path = g ? g.path.map((p) => p.a).join(' › ') : null;

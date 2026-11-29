@@ -16,6 +16,13 @@ export const OPENING_MENU: Array<{ label: string; value: string }> = [
   { label: '💬 Something else', value: 'Something else' },
 ];
 
+/**
+ * What the widget's "Connect me to a real agent" button sends. It must stay a
+ * plain request the intent rules read as `wants_human` (intent.test.ts checks
+ * it), so the hand-off takes the same server path as typing it.
+ */
+export const HUMAN_REQUEST_TEXT = 'Connect me to a real agent';
+
 export interface WelcomeMessageOptions {
   businessName?: string | null;
   title?: string | null;

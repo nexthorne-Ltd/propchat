@@ -16,6 +16,7 @@ import {
   type VisitorIntent,
 } from '@/lib/ai/intent';
 import { lowConfidenceReply } from '@/lib/ai/anthropic';
+import { HUMAN_REQUEST_TEXT } from '@/lib/ai/opening-menu';
 
 type Sample = {
   message: string;
@@ -83,6 +84,8 @@ const SAMPLES: Sample[] = [
 
   // wants_human
   { message: 'I want to talk to a real person', intent: 'wants_human', lang: 'en' },
+  // The widget's "Connect me to a real agent" button.
+  { message: HUMAN_REQUEST_TEXT, intent: 'wants_human', lang: 'en' },
   { message: 'Can I speak with a representative please?', intent: 'wants_human', lang: 'en' },
   { message: 'kisi insaan se baat karwa do', intent: 'wants_human', lang: 'roman_ur' },
   { message: 'mujhe agent se baat karni hai', intent: 'wants_human', lang: 'roman_ur' },
