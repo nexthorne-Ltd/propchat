@@ -125,7 +125,7 @@ export function GuidedFlowSettings({ workspace, onWorkspaceUpdated }: { workspac
           ))}
       </optgroup>
       <optgroup label="Finish">
-        <option value="end:bot">The bot answers, using the chosen path</option>
+        <option value="end:bot">The bot asks for the question, then answers it</option>
         <option value="end:ask">Open the text box with a prompt</option>
         <option value="end:human">Hand the chat to the team</option>
       </optgroup>

@@ -172,7 +172,8 @@ export function getMicroAcknowledgmentGuideline(lang: ReplyLanguage): string {
 - Seedhe sawal (jaise "MT5 hai?") ka seedha jawab dein ("Ji haan, MT5 available hai."), koi lambi tamheed nahi.
 - Zaroorat ho to shuru mein ek chota, natural acknowledgment de sakte hain jese ek real friendly agent chat karta hai:
   * General sawal: "Acha samajh gaya,", "Ji bilkul,", "Theek hai,", "Haanji,"
-  * Agar customer pareshan ya confused ho: "Pareshan na hon, mein check kar leta hoon,", "Fikr na karein, let's sort this out,", "Samajh sakta hoon,"
+  * Agar customer pareshan ya confused ho: "Pareshan na hon,", "Fikr na karein, ye theek ho jayega,", "Samajh sakta hoon, ye frustrating hai,"
+- Har reply ek hi lafz se shuru na karein; pichli reply "Ji bilkul" se shuru hui thi to is baar seedha jawab dein.
 - Kabhi robotic formalities na use karein: "Dear customer", "Greetings", "As an AI language model", "Mohtaram saarim" bilkul mana hain.
 - Sidha aur dostana andaaz mein jawab dein: aam tor par 1-2 short sentences, extra maloomat ya sawal sirf tab jab customer ne poocha ho.`;
   }
@@ -187,7 +188,8 @@ export function getMicroAcknowledgmentGuideline(lang: ReplyLanguage): string {
 - A direct question gets a direct answer with no lead-in ("Do you have MT5?" → "Yes, we offer MT5.").
 - Otherwise you may open with a brief, warm human micro-acknowledgment fitting the situation:
   * General inquiries: "Got it,", "Understood,", "Sure thing,", "I see,"
-  * Issues, delays, or frustration: "Oh, sorry to hear that!", "No worries at all, let's get this sorted,", "I completely understand your concern,"
+  * Issues, delays, or frustration: "Oh, sorry to hear that!", "No worries, let's get this sorted,", "Ah, that's annoying,"
+- Never open two replies in a row with the same words; often the most natural reply has no opener at all.
 - Strictly NEVER use robotic platitudes like:
   * "Dear valued customer", "Greetings!", "As an AI language model...", "I hope this email/message finds you well", "Thank you for reaching out to us today. I would be more than delighted to assist you with your query."
 - Keep sentences concise, punchy and warm, exactly like an experienced live chat agent on WhatsApp or Intercom.`;

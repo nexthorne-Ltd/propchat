@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSupportAgentPrompt, parseAgentReply, trimUnaskedConsequences } from '@/lib/ai/support-agent';
+import { buildSupportAgentPrompt, humanizeReply, parseAgentReply, trimUnaskedConsequences } from '@/lib/ai/support-agent';
 
 describe('trimUnaskedConsequences', () => {
   const reply = 'Every trade must stay open for at least 3 minutes. Closing earlier is a hard breach and the account is terminated.';
@@ -154,5 +154,41 @@ describe("groundingPassages: Jev sees every article the reply's figures come fro
     expect(p).toContain('Instant accounts are funded at once');
     expect(p).toContain('Instant 5K costs $24');
     expect(p).not.toContain('Daily drawdown');
+  });
+});
+
+describe('humanizeReply', () => {
+  it('drops robotic openers and sign-offs, keeping the answer', () => {
+    expect(
+      humanizeReply("Great question! I'd be happy to help. The daily loss limit is 5% of the starting balance. Let me know if you have any other questions!")
+    ).toBe('The daily loss limit is 5% of the starting balance.');
+    expect(humanizeReply('I understand your concern. Payouts are processed within 24 hours. I hope this helps!')).toBe(
+      'Payouts are processed within 24 hours.'
+    );
+    expect(
+      humanizeReply('News trading is allowed on all accounts. If you have any other questions, feel free to ask.')
+    ).toBe('News trading is allowed on all accounts.');
+    expect(humanizeReply('Payout 14 din baad milta hai. Koi aur sawal ho to batayein.')).toBe('Payout 14 din baad milta hai.');
+  });
+
+  it('does not greet again mid-chat, but may on the first reply', () => {
+    const answer = 'Hi Ali! The profit target for phase 1 is 8%.';
+    expect(humanizeReply(answer, [])).toBe(answer);
+    expect(humanizeReply(answer, ['Welcome! How can we help?'])).toBe('The profit target for phase 1 is 8%.');
+  });
+
+  it('does not open two replies in a row the same way', () => {
+    expect(humanizeReply('Got it, the minimum is 3 trading days.', ['Got it, we offer MT5.'])).toBe('The minimum is 3 trading days.');
+    expect(humanizeReply('Got it, the minimum is 3 trading days.', ['Sure, we offer MT5.'])).toBe('Got it, the minimum is 3 trading days.');
+  });
+
+  it('never empties a reply or touches a short one', () => {
+    expect(humanizeReply('Anytime, good luck!')).toBe('Anytime, good luck!');
+    expect(humanizeReply('Let me know if you have any other questions!')).toBe('Let me know if you have any other questions!');
+  });
+
+  it('is in the agent prompt', () => {
+    const prompt = buildSupportAgentPrompt({ botName: 'Ava', businessName: 'Acme Funding', knowledge: '', lang: 'en' });
+    expect(prompt).toContain('SOUND LIKE A PERSON');
   });
 });

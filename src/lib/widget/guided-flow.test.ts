@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GUIDED_FLOW,
+  GUIDED_BOT_PROMPT,
   guidedAnswer,
   guidedBack,
   guidedContextFor,
@@ -40,11 +41,12 @@ describe('the default tree', () => {
     expect(normalizeGuidedFlow(flow)).toEqual(flow);
   });
 
-  it('Not yet → Trading rules → Challenge stage → 2-Step ends with the bot answering', () => {
+  it('Not yet → Trading rules → Challenge stage → 2-Step asks for the question before the bot answers', () => {
     const { saved, state } = walk(['Not yet', 'Trading rules', 'Challenge stage', '2-Step']);
     expect(state).toBeNull();
     const last = saved[saved.length - 1].meta;
-    expect(last.end).toBe('bot');
+    expect(last.end).toBe('ask');
+    expect(last.prompt).toBe(GUIDED_BOT_PROMPT);
     expect(last.next).toBeNull();
     expect(last.path.map((p) => p.a)).toEqual(['Not yet', 'Trading rules', 'Challenge stage', '2-Step']);
   });
@@ -115,11 +117,12 @@ describe('resuming after a reload', () => {
 });
 
 describe('what the bot is told', () => {
-  it('a leaf answer becomes the question, with the whole path', () => {
+  it('after a general topic, the question the visitor types carries the whole path', () => {
     const { saved } = walk(['Not yet', 'Trading rules', 'Funded stage', 'Flex']);
-    const leaf = { sender_type: 'visitor', content: 'Flex', metadata: { guided: saved[3].meta } };
-    const ctx = guidedContextFor(asMessages(saved), leaf)!;
+    const typed = { sender_type: 'visitor', content: 'What is the daily drawdown?', created_at: '2026-11-28T10:01:00Z', metadata: null };
+    const ctx = guidedContextFor([...asMessages(saved), typed], typed)!;
     expect(ctx.wantsHuman).toBe(false);
+    expect(ctx.text.startsWith('What is the daily drawdown?')).toBe(true);
     expect(ctx.text).toContain('Trading rules');
     expect(ctx.text).toContain('Funded stage');
     expect(ctx.text).toContain('Flex');

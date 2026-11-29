@@ -78,6 +78,102 @@ export const BREVITY_RULES = [
 ].join('\n');
 
 /**
+ * What gives a bot away in a live chat is rarely the facts: it is greeting
+ * again mid-conversation, opening every reply with the same "Got it,", saying
+ * "I understand your concern", apologising for nothing, and signing off with
+ * "Let me know if you need anything else" every time. These are the habits of
+ * a real agent who has been chatting with this person for a while.
+ * humanizeReply removes the worst of them in code as well, because the model
+ * still slips.
+ */
+export const HUMAN_TONE_RULES = `# SOUND LIKE A PERSON, NOT A BOT
+- This is one ongoing chat. Greet only in your very first reply; after that never say hi/hello/salam again and never introduce yourself again. Pick up from what was just said, the way a colleague would.
+- Do not start two replies the same way. If your last reply began with "Got it" or "Ji bilkul", start this one differently, or just give the answer with no opener at all (often the most natural).
+- Mirror the customer: short and casual if they are, more careful if they wrote a long, careful message. Use contractions in English ("you'll", "it's", "don't"). Use an emoji only if they used one first, and at most one.
+- Talk like someone from the team: "we", "our rules", "you'll get it". Never "the company", "the platform policy states", "kindly", "please note", "be advised", "rest assured", "I understand your concern", "I apologize for any inconvenience".
+- Apologise only for a real problem they are having, once, in plain words ("Sorry, that's annoying."). Never apologise for a rule.
+- Use their name at most once in a while, never in every reply.
+- "ok", "thanks", "shukriya", 👍 alone get a short, warm close in a few words ("Anytime!", "Koi baat nahi, good luck with the challenge!"), not another answer or a question.
+- If you got something wrong earlier and they correct you, own it simply ("You're right, my mistake: it's 5%, not 4%.") and move on.
+- Never end with an offer of more help, a menu or "anything else?". End when the answer ends.
+- If they ask something you just answered, do not paste the same text again: say it in fewer, different words, or ask what part is unclear.`;
+
+/** Openers no person uses in a live chat. Removed only at the very start of the reply. */
+const ROBOTIC_OPENERS: RegExp[] = [
+  /^(?:that'?s\s+a\s+)?(?:great|good|excellent)\s+question[!.,]*\s*/i,
+  /^(?:certainly|absolutely|of\s+course)[!.,]+\s+/i,
+  /^i(?:'d|\s+would)\s+be\s+(?:happy|glad|delighted)\s+to\s+(?:help|assist)(?:\s+you)?(?:\s+with\s+(?:that|this|your\s+query))?[!.,]*\s*/i,
+  /^thank\s+you\s+(?:so\s+much\s+)?for\s+(?:reaching\s+out|contacting\s+us|your\s+(?:question|message|query|patience))[^.!\n]*[.!]\s*/i,
+  /^i\s+(?:completely\s+|totally\s+|fully\s+)?understand\s+your\s+(?:concern|frustration|query)[!.,]*\s*/i,
+  /^i\s+apologi[sz]e\s+for\s+(?:any|the)\s+inconvenience[^.!\n]*[.!,]\s*/i,
+];
+
+/** Sign-offs that make every reply read like a template. Removed only at the very end. */
+const ROBOTIC_CLOSERS: RegExp[] = [
+  /\s*if\s+you\s+have\s+any\s+(?:other|more|further)\s+questions?[^.!?\n]*[.!]*\s*(?:😊|🙂)?$/i,
+  /\s*(?:please\s+)?(?:let\s+me\s+know|feel\s+free\s+to\s+(?:ask|reach\s+out|let\s+me\s+know))\s+if\s+(?:you\s+)?(?:have|need|there(?:'s|\s+is))\s+(?:any(?:thing)?|more|further|other)[^.!?\n]*[.!?]*\s*(?:😊|🙂)?$/i,
+  /\s*(?:is\s+there\s+)?anything\s+else\s+(?:i\s+can\s+(?:help|assist)\s+(?:you\s+)?with|you(?:'d|\s+would)?\s+(?:like|need)\s+(?:to\s+know|help\s+with)?)[^.!?\n]*\?\s*(?:😊|🙂)?$/i,
+  /\s*(?:i\s+)?hope\s+(?:this|that)\s+helps[!.]*\s*(?:😊|🙂)?$/i,
+  /\s*(?:feel\s+free\s+to\s+(?:ask|reach\s+out)[^.!?\n]*)[.!]*\s*(?:😊|🙂)?$/i,
+  /\s*(?:aur\s+)?(?:koi\s+(?:aur\s+)?(?:sawal|masla|madad)|kuch\s+aur)\s+(?:ho|chahiye)\s+to\s+(?:zaroor\s+)?(?:batayein|bataen|batain|poochein|puchein|pooch\s+lein)[^.!?\n]*[.!?]*\s*(?:😊|🙂)?$/i,
+];
+
+/** The few words before the first comma or "!", e.g. "Got it" or "Ji bilkul". */
+function openerOf(text: string): string | null {
+  const m = text.trim().match(/^([^,!.?\n]{1,24})[,!]\s+\S/);
+  return m ? m[1].trim().toLowerCase() : null;
+}
+
+/**
+ * Removes the bot's tells from a finished reply: a robotic opener, a template
+ * sign-off, a re-greeting mid-chat, and the same opener as the previous reply.
+ * Only the very start and end are touched, and a reply that would be left
+ * empty (or that is nothing but a short thanks) comes back unchanged, so the
+ * answer itself is never cut.
+ */
+export function humanizeReply(reply: string, previousReplies: string[] = []): string {
+  const original = reply.trim();
+  let out = original;
+  if (out.split(/\s+/).length < 5) return original;
+
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const re of ROBOTIC_OPENERS) {
+      const next = out.replace(re, '');
+      if (next !== out && next.trim()) {
+        out = next.trimStart();
+        changed = true;
+      }
+    }
+  }
+
+  // A second "Hi!" / "Hello Ali," / "Assalam o alaikum!" after the chat started.
+  if (previousReplies.some((r) => r.trim())) {
+    const next = out.replace(/^(?:hi|hello|hey|hii+|assalam\s*o?\s*alaikum|salam|aoa)(?:\s+(?:there|\p{Lu}\p{L}{0,20}))?\s*[!,.]+\s*/iu, '');
+    if (next.trim()) out = next;
+  }
+
+  // Same opener as last time ("Got it, … / Got it, …"): drop it this time.
+  const last = previousReplies.filter((r) => r.trim()).slice(-1)[0];
+  const opener = openerOf(out);
+  if (last && opener && opener.split(/\s+/).length <= 3 && openerOf(last) === opener) {
+    out = out.replace(/^[^,!.?\n]{1,24}[,!]\s+/, '');
+  }
+
+  // Only a whole sign-off sentence goes: what is left must still end a sentence,
+  // or "Let me know if you have any other questions" would lose half of itself.
+  for (const re of ROBOTIC_CLOSERS) {
+    const next = out.replace(re, '').trimEnd();
+    if (/[.!?)\]:*\p{Extended_Pictographic}]$/u.test(next)) out = next;
+  }
+
+  out = out.trim();
+  if (!out) return original;
+  // The sentence now starts where the opener was cut.
+  return out === original ? original : out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/**
  * The model keeps appending "Closing earlier is a hard breach and the account
  * is terminated" to a plain "what is the minimum holding time?", even when
  * the prompt forbids it, and traders read that as a threat and leave. So the
@@ -144,6 +240,8 @@ export function buildSupportAgentPrompt(input: SupportAgentPromptInput): string 
     '- No headings. Do not open with "Great question" or "I\'d be happy to help", do not repeat the question back, never say "as an AI". Never mention articles, a knowledge base, documents or context; say "our rules" or "our policy".',
     '- Use the exact figures, names and timeframes from the HELP CENTER. Never make up numbers, prices, dates, links or promises, and never say something has been done (a refund, a fix, an update) unless it has.',
     '- If asked directly whether you are a bot or AI, answer honestly and keep helping.',
+    '',
+    HUMAN_TONE_RULES,
     '',
     '# OUTPUT TAGS (removed before the customer sees the reply)',
     '- End with [SOURCE: n], n being the ARTICLE you relied on most. Leave it out when you used none.',

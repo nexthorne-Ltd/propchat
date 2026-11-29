@@ -17,7 +17,10 @@
 
 /** What happens when a branch ends. */
 export type GuidedEndKind =
-  /** The bot answers now, with the path as the question. */
+  /**
+   * The bot asks the visitor for their question (GUIDED_BOT_PROMPT), then
+   * answers it with the path as context. Saved on the answer as 'ask'.
+   */
   | 'bot'
   /** The text box opens with a prompt; the bot answers the next message with the path as context. */
   | 'ask'
@@ -87,7 +90,10 @@ export const GUIDED_LIMITS = {
   path: 12,
 } as const;
 
-const ACCOUNT_TYPES = ['2-Step', '1-Step', 'Flex'];
+/** What the widget says when a "the bot answers" ending opens the text box. */
+export const GUIDED_BOT_PROMPT = 'Got it. Now type your question and I will answer it right away.';
+
+const ACCOUNT_TYPES =['2-Step', '1-Step', 'Flex'];
 const toBot = (labels: string[]): GuidedOption[] => labels.map((label) => ({ label, then: { end: 'bot' } }));
 
 /**
@@ -315,9 +321,18 @@ export function guidedAnswer(
   }
   const path = [...state.path, { s: step.id, q: step.question, a: content }].slice(-GUIDED_LIMITS.path);
   const next = 'step' in then && guidedStep(flow, then.step) ? then.step : null;
-  const end: GuidedEndKind | null = next ? null : 'end' in then ? then.end : 'bot';
+  let end: GuidedEndKind | null = next ? null : 'end' in then ? then.end : 'bot';
+  let prompt = end && 'end' in then ? then.prompt : undefined;
+  // A path ending on a general topic ("Trading rules › 1-Step") is not a
+  // question yet: answering it straight away gave a generic reply nobody
+  // asked for. So "the bot answers" first asks the visitor what they want to
+  // know, and the bot answers that, with the path as context.
+  if (end === 'bot') {
+    end = 'ask';
+    prompt = prompt || GUIDED_BOT_PROMPT;
+  }
   const meta: GuidedAnswerMeta = { step: step.id, question: step.question, next, end, path };
-  if (end && 'end' in then && then.prompt) meta.prompt = then.prompt;
+  if (end && prompt) meta.prompt = prompt;
   return { content, meta, state: next ? { at: next, path, trail: [...state.trail, step.id] } : null };
 }
 
