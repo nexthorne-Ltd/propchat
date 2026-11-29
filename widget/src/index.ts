@@ -2787,8 +2787,8 @@ class ZentryWidget {
             <div class="chatify-card-head">
               <div class="chatify-avatars-stack" id="homeAvatarsStack"></div>
               <span class="chatify-status-pill" id="homeStatusPill">
-                <span class="chatify-pulse-dot away"></span>
-                <span>We're away, leave a message and we'll reply by email</span>
+                <span class="chatify-pulse-dot online"></span>
+                <span>Online</span>
               </span>
               <span class="chatify-home-unread-pill" id="homeCardUnreadPill" style="display:none;">1 new message</span>
             </div>
@@ -3485,18 +3485,22 @@ class ZentryWidget {
     return Boolean(hasOnlineAgent || isBusinessHoursOpen);
   }
 
+  /**
+   * The bot answers at any hour, so the widget always reads as live: "We're
+   * away, leave a message and we'll reply by email" made visitors think
+   * nobody would answer, while the bot was right there. Whether a person is
+   * around still matters once the chat goes to the team, and the handover
+   * card says so (checkIsOnline).
+   */
   private updatePresenceAndTexts() {
-    const isOnline = this.checkIsOnline();
+    const isOnline = true;
     const replyTimeText = this.getReplyTimeText();
-    const offlineText = "We're away, leave a message and we'll reply by email";
 
     // 1. Home Card Status Pill (#homeStatusPill)
     const statusPill = this.shadow?.getElementById('homeStatusPill');
     if (statusPill) {
-      statusPill.title = isOnline ? 'Online' : offlineText;
-      const html = isOnline
-        ? `<span class="chatify-pulse-dot online"></span> <span>${this.escapeHTML(replyTimeText)}</span>`
-        : `<span class="chatify-pulse-dot away"></span> <span>${this.escapeHTML(offlineText)}</span>`;
+      statusPill.title = 'Online';
+      const html = `<span class="chatify-pulse-dot online"></span> <span>${this.escapeHTML(replyTimeText)}</span>`;
       // Runs every minute; rewriting an unchanged pill restarted its animation.
       if (statusPill.dataset.rendered !== html) {
         statusPill.innerHTML = html;
@@ -3507,21 +3511,19 @@ class ZentryWidget {
     // 2. Home Card Subtitle (#homeCardSub)
     const cardSub = this.shadow?.getElementById('homeCardSub');
     if (cardSub) {
-      cardSub.textContent = isOnline
-        ? 'Ask us anything, or share your feedback.'
-        : offlineText;
+      cardSub.textContent = 'Ask us anything, or share your feedback.';
     }
 
     // 3. Home CTA Button Text
     const btnCta = this.shadow?.querySelector('#btnGoToMessages span');
     if (btnCta) {
-      btnCta.textContent = isOnline ? 'Send us a message' : 'Leave us a message';
+      btnCta.textContent = 'Send us a message';
     }
 
     // 4. Chat Header Subtitle (#chatifyHeaderSubtitle)
     const chatHeaderSub = this.shadow?.getElementById('chatifyHeaderSubtitle');
     if (chatHeaderSub) {
-      chatHeaderSub.textContent = isOnline ? replyTimeText : offlineText;
+      chatHeaderSub.textContent = replyTimeText;
     }
 
     // 5. Chat Header Avatar Dot (.chatify-online-dot inside #chatifyHeaderAvatar)
@@ -7246,7 +7248,11 @@ class ZentryWidget {
       // carries them, and only until the visitor has replied (they disappear
       // automatically once the user sends anything after this message).
       if (!isVisitor) {
-        let quickReplies = (msg.metadata?.quick_replies as Array<{ label: string; value?: string }> | null | undefined);
+        // Answers written before the "Another question" chip was dropped
+        // still carry it; it is hidden on those too.
+        let quickReplies = (msg.metadata?.quick_replies as Array<{ label: string; value?: string }> | null | undefined)?.filter(
+          (qr) => qr.value !== 'I have another question.'
+        );
         // The welcome is written by fn_widget_welcome, which stores no
         // buttons: the welcome (the opening menu, or the opening offer
         // with the same buttons) gets them here.

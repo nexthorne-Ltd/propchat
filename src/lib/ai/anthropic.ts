@@ -1198,15 +1198,11 @@ async function answerAsSupportAgent(input: SupportAgentInput): Promise<HelpDeskR
     citedArticles: citation ? [{ id: citation.id, title: citation.title }] : [],
     usedArticleIds: articleIds,
     retrievalConfidence: source ? 'high' : 'medium',
-    // After answering a specific topic, offer a follow-up chip. There is no
-    // "Talk to a person" chip: offered under every answer it became the
-    // easiest thing to click, and the bot is meant to handle nearly every
-    // question. Typing a request for a person still reaches the team.
-    quickReplies: !parsed.handover
-      ? [
-          { label: '❓ Another question', value: 'I have another question.' },
-        ]
-      : null,
+    // No chips under an answer. "Talk to a person" became the easiest thing
+    // to click, and "Another question" under every reply made the chat read
+    // like a bot menu; the visitor just types. A request for a person still
+    // reaches the team.
+    quickReplies: null,
   };
   if (!parsed.handover) return base;
 
