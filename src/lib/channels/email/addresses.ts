@@ -90,12 +90,18 @@ export function replySubject(subject: string, ticketNumber: number): string {
 }
 
 
-/** The platform address for a workspace, from its slug: letters, digits and hyphens only. */
-export function forwardingAddressFor(slug: string, inboundDomain: string): string | null {
-  const local = slug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+/**
+ * The platform address for a workspace, from its slug: letters, digits and
+ * hyphens only. With a suffix (`acme-1513dcf93c5a@…`, the way Intercom names
+ * its addresses) nobody can guess a workspace's address from its name, so it
+ * only gets mail from people the workspace gave it to.
+ */
+export function forwardingAddressFor(slug: string, inboundDomain: string, suffix?: string): string | null {
+  const local = slug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  const tail = (suffix || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const domain = inboundDomain.trim().toLowerCase();
   if (!local || !domain.includes('.')) return null;
-  return `${local}@${domain}`;
+  return `${local}${tail ? `-${tail}` : ''}@${domain}`;
 }
 
 /** Splits "Name <a@b.c>, d@e.f" into addresses; anything that is not an address is dropped. */

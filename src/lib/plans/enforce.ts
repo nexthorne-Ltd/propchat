@@ -266,7 +266,10 @@ export async function getWorkspaceCurrentUsage(
         .from('channel_connections')
         .select('id', { count: 'exact', head: true })
         .eq('workspace_id', workspaceId)
-        .neq('status', 'disconnected');
+        .neq('status', 'disconnected')
+        // The email address comes with every workspace (provisionSupportAddress)
+        // and must not use up a slot meant for WhatsApp, Instagram and the rest.
+        .neq('channel', 'email');
       return count || 0;
     }
 

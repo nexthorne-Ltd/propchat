@@ -24,6 +24,7 @@ import { normalizeBotPersonas } from '@/lib/widget/bot-personas';
 import { normalizeLauncherOffer } from '@/lib/widget/launcher-offer';
 import { userError } from '@/lib/errors/user-error';
 import { refreshHelpCenter } from '@/lib/help/refresh';
+import { provisionSupportAddress } from '@/lib/channels/email/provision';
 import { cleanHelpTheme } from '@/lib/help/theme';
 
 /**
@@ -885,6 +886,15 @@ export async function createWorkspaceAction(input: {
     }
   } catch (subErr) {
     console.warn('[Workspace Subscription Init Warning]:', subErr);
+  }
+
+  // 7. The workspace's own email address (like Intercom's): mail to it becomes
+  // a ticket in the inbox. A failure here must not stop the signup; the
+  // address is issued again when Settings → Channels → Email is opened.
+  try {
+    await provisionSupportAddress(ws.id, user.id);
+  } catch (mailErr) {
+    console.warn('[Workspace Email Address Warning]:', mailErr);
   }
 
   return { success: true, workspace: ws as Workspace };

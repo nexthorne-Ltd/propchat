@@ -216,6 +216,12 @@ describe('matching an email to a ticket', () => {
     expect(forwardingAddressFor('acme', 'nodot')).toBeNull();
   });
 
+  it('adds an unguessable suffix to a new workspace address, like Intercom', () => {
+    expect(forwardingAddressFor('lunar', 'in.example.test', '1513DCF93C5A')).toBe('lunar-1513dcf93c5a@in.example.test');
+    // A slug cut at 40 characters never leaves "--" before the suffix.
+    expect(forwardingAddressFor(`${'a'.repeat(39)}-b`, 'in.example.test', 'ab12')).toBe(`${'a'.repeat(39)}-ab12@in.example.test`);
+  });
+
   it('parses address lists', () => {
     expect(parseAddressList('Bob <Bob@x.test>, "Doe, Jane" <jane@x.test>, plain@x.test, junk')).toEqual([
       { email: 'bob@x.test', name: 'Bob' },

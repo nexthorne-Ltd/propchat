@@ -12,8 +12,9 @@
 import { getWorkspaceAccess } from '@/lib/team/access';
 import { hasServiceRole } from '@/lib/supabase/service';
 import { hasEncryptionKey, randomToken } from '@/lib/channels/crypto';
-import { getConnection, saveConnection, updateConnection } from '@/lib/channels/store';
-import { domainOf, forwardingAddressFor, normalizeEmail } from '@/lib/channels/email/addresses';
+import { getConnection, updateConnection } from '@/lib/channels/store';
+import { domainOf, normalizeEmail } from '@/lib/channels/email/addresses';
+import { provisionSupportAddress } from '@/lib/channels/email/provision';
 import { composeReply } from '@/lib/channels/email/compose';
 import { emailConfig, emailSetupProblems } from '@/lib/channels/email/config';
 import { getEmailProvider } from '@/lib/channels/email/providers';
@@ -21,7 +22,6 @@ import { loadBrand, senderSettingsFrom, type EmailSettings } from '@/lib/channel
 import { validateEmailSettings, type EmailSettingsErrors, type EmailSettingsInput } from '@/lib/channels/email/settings';
 import type { DnsRecord } from '@/lib/channels/email/types';
 import type { ChannelConnection } from '@/types/database';
-import { assertWorkspaceLimit, assertWorkspaceFeature } from '@/lib/plans/enforce';
 import { userError } from '@/lib/errors/user-error';
 
 type Result<T = object> = ({ success: true } & T) | { success: false; error: string; fieldErrors?: EmailSettingsErrors };
@@ -112,41 +112,31 @@ async function load(workspaceId: string): Promise<EmailChannelOverview> {
 
 export async function getEmailChannelAction(workspaceId: string): Promise<Result<{ overview: EmailChannelOverview }>> {
   try {
+    // Workspaces made before every workspace got an address get theirs the
+    // first time the page is opened. One an owner switched off stays off.
+    const { user } = await guard(workspaceId);
+    try {
+      await provisionSupportAddress(workspaceId, user.id);
+    } catch (err) {
+      console.error('[Email Channel Error]: could not issue the support address:', err);
+    }
     return { success: true, overview: await load(workspaceId) };
   } catch (err) {
     return fail(err, 'Could not load the email channel.');
   }
 }
 
-/** Gives the workspace its support address and switches the channel on. */
+/**
+ * Switches the channel back on after an owner turned it off (a new workspace
+ * already has its address, see provisionSupportAddress). Like Intercom's
+ * address, it comes with every workspace: no plan feature or channel slot.
+ */
 export async function enableEmailChannelAction(workspaceId: string): Promise<Result<{ overview: EmailChannelOverview }>> {
   try {
-    const { supabase, user } = await guard(workspaceId);
-    await assertWorkspaceLimit(workspaceId, 'max_channels_connected');
-    await assertWorkspaceFeature(workspaceId, 'channel_email');
-    const cfg = emailConfig();
-    if (!cfg.inboundDomain) throw userError('EMAIL_INBOUND_DOMAIN is not set on the server, so a support address cannot be created.');
-
-    const { data: ws } = await supabase.from('workspaces').select('name, slug').eq('id', workspaceId).maybeSingle();
-    const existing = await getConnection(workspaceId, 'email');
-    const previous = (existing?.settings || {}) as EmailSettings;
-    // The address is kept once issued, even if the workspace's slug changes later: customers forward to it.
-    const address = previous.forwarding_address || forwardingAddressFor(ws?.slug || `ws-${workspaceId.slice(0, 8)}`, cfg.inboundDomain);
+    const { user } = await guard(workspaceId);
+    if (!emailConfig().inboundDomain) throw userError('EMAIL_INBOUND_DOMAIN is not set on the server, so a support address cannot be created.');
+    const address = await provisionSupportAddress(workspaceId, user.id, { reenable: true });
     if (!address) throw userError('Could not build a support address for this workspace.');
-
-    await saveConnection({
-      workspaceId,
-      channel: 'email',
-      userId: user.id,
-      setupMethod: 'manual',
-      externalAccountId: address,
-      externalBusinessId: null,
-      displayName: address,
-      settings: { ...previous, forwarding_address: address, from_name: previous.from_name ?? ws?.name ?? '' },
-      credentials: { provider: getEmailProvider().id },
-    });
-    const { error } = await supabase.rpc('fn_install_email_notification_rules', { p_workspace_id: workspaceId });
-    if (error) console.error('[Email Channel Error]: could not add notification rules:', error.message);
     return { success: true, overview: await load(workspaceId) };
   } catch (err) {
     return fail(err, 'Could not enable email.');
