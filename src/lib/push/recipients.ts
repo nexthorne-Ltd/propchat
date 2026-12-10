@@ -2,10 +2,10 @@
  * Who gets a phone/browser notification, decided from plain data so it can be
  * tested without a database. The sender (notify.ts) loads the rows and sends.
  *
- * The rules aim at "tell me when a person is needed", not "tell me about every
- * line": while the bot is still answering a conversation its later messages
- * are the bot's job, and the team hears about it again when the bot hands
- * over (handoverPushRecipients). A new conversation is always worth a look.
+ * Every customer message notifies, like a messaging app, including the ones
+ * the bot is answering: agents asked to see each line as it arrives rather
+ * than only the hand-off. Each conversation is one notification on the
+ * device (same tag), so a burst of lines updates it instead of piling up.
  */
 import type { ChannelPrefs } from '@/lib/settings/validation';
 
@@ -28,25 +28,22 @@ function wanting(members: PushMember[], event: PushEvent): string[] {
 }
 
 /**
- * A customer wrote. Returns null when nobody should be disturbed.
+ * A customer wrote.
  *
  * - First message of a conversation: everyone who wants new conversations.
- * - The bot is answering: nobody (the handover alert covers the hand-off).
  * - Assigned to an active member: that member only.
  * - Otherwise (unassigned, or the assignee was deactivated): everyone who
  *   wants customer replies, so a waiting customer is never nobody's.
  */
 export function decideVisitorMessagePush(input: {
   isFirstVisitorMessage: boolean;
-  botAnswering: boolean;
   assigneeId: string | null;
   members: PushMember[];
-}): PushDecision | null {
+}): PushDecision {
   const { members } = input;
   if (input.isFirstVisitorMessage) {
     return { event: 'new_conversation', ids: wanting(members, 'new_conversation') };
   }
-  if (input.botAnswering) return null;
   const assignee = input.assigneeId ? members.find((m) => m.id === input.assigneeId && m.is_active) : undefined;
   if (assignee) {
     return { event: 'customer_reply', ids: assignee.prefs.customer_reply === false ? [] : [assignee.id] };

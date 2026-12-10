@@ -74,8 +74,9 @@ export function webPushConfigured(): boolean {
   return vapidReady;
 }
 
-interface DeviceRow {
+export interface DeviceRow {
   id: string;
+  agent_id?: string;
   kind: 'web' | 'expo';
   endpoint: string;
   p256dh: string | null;
@@ -179,9 +180,25 @@ export async function pushToAgents(workspaceId: string, agentIds: string[], payl
       console.error('[Push] Could not load devices:', error.message);
       return result;
     }
-    const rows = (data as DeviceRow[] | null) || [];
-    if (!rows.length) return { ...result, skipped: 'no_devices' };
+    return await pushToDevices((data as DeviceRow[] | null) || [], payload);
+  } catch (err) {
+    console.error('[Push] Send crashed:', err);
+    return result;
+  }
+}
 
+/** The columns pushToDevices needs, for callers that load the rows themselves. */
+export const DEVICE_COLUMNS = 'id, agent_id, kind, endpoint, p256dh, auth, failure_count';
+
+/**
+ * Sends to device rows already loaded (saves a round trip on the path that
+ * runs for every customer message). Never throws.
+ */
+export async function pushToDevices(rows: DeviceRow[], payload: PushPayload): Promise<PushResult> {
+  const result: PushResult = { sent: 0, failed: 0, removed: 0 };
+  if (!rows.length) return { ...result, skipped: 'no_devices' };
+  try {
+    const supabase = serviceClient();
     const webOn = webPushConfigured();
     const web = webOn ? rows.filter((r) => r.kind !== 'expo') : [];
     const expo = rows.filter((r) => r.kind === 'expo');
