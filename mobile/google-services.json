@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "27207329899",
+    "project_id": "zentry-789ce",
+    "storage_bucket": "zentry-789ce.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:27207329899:android:4e802d90a01519b9a7a92e",
+        "android_client_info": {
+          "package_name": "com.zentry.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBejOco66yoyqTduXwZjKXjvLdPhLi1ctQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

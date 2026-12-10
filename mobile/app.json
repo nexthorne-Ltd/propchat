@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Zentry",
+    "slug": "zentry",
+    "scheme": "zentry",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#08080a",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.zentry.app"
+    },
+    "android": {
+      "package": "com.zentry.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#08080a",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#08080a"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#6366F1",
+          "defaultChannel": "messages"
+        }
+      ]
+    ],
+    "extra": {
+      "appUrl": "https://www.zen-try.site",
+      "eas": {
+        "projectId": "629af898-6096-4c60-b5e7-197542d4c10b"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "owner": "zentryui"
+  }
+}
