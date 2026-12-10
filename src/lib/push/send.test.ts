@@ -77,6 +77,9 @@ describe('pushToAgents with app devices', () => {
       priority: 'high',
       data: { url: '/dashboard?conversation=c1', conversationId: 'c1' },
     });
+    // Every message is its own notification on the phone: a tag would replace the last one.
+    expect(sent[0].tag).toBeUndefined();
+    expect(sent[0].collapseId).toBeUndefined();
 
     // Without VAPID keys the browser device is skipped, not counted.
     expect(result).toEqual({ sent: 1, failed: 0, removed: 1 });

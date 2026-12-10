@@ -113,7 +113,14 @@ interface ExpoTicket {
   details?: { error?: string };
 }
 
-/** One request for all Android devices (Expo takes up to 100 messages per call). */
+/**
+ * One request for all Android devices (Expo takes up to 100 messages per call).
+ *
+ * No tag here on purpose: on Android a tag replaces the conversation's last
+ * notification, so a customer's five lines showed as one and agents thought
+ * the others never came. Each message is its own notification, like a
+ * messaging app; Android groups them under the app by itself.
+ */
 async function sendExpo(rows: DeviceRow[], payload: PushPayload): Promise<Outcome[]> {
   const outcomes: Outcome[] = [];
   for (let i = 0; i < rows.length; i += 100) {
@@ -127,7 +134,6 @@ async function sendExpo(rows: DeviceRow[], payload: PushPayload): Promise<Outcom
       priority: 'high',
       channelId: ANDROID_CHANNEL_ID,
       ttl: 60 * 60,
-      ...(payload.tag ? { tag: payload.tag, collapseId: payload.tag } : {}),
     }));
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
