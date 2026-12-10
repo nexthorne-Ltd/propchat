@@ -173,7 +173,7 @@ export async function pushToAgents(workspaceId: string, agentIds: string[], payl
     const supabase = serviceClient();
     const { data, error } = await supabase
       .from('agent_push_subscriptions')
-      .select('id, kind, endpoint, p256dh, auth, failure_count')
+      .select(DEVICE_COLUMNS)
       .eq('workspace_id', workspaceId)
       .in('agent_id', agentIds);
     if (error) {
