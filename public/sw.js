@@ -1,5 +1,5 @@
-// Zen-try Progressive Web App Service Worker (v2.0.0)
-const CACHE_NAME = 'zen-try-pwa-v2';
+// Zen-try Progressive Web App Service Worker (v3.0.0)
+const CACHE_NAME = 'zen-try-pwa-v3';
 
 const STATIC_ASSETS = [
   '/icon-192.png',
@@ -104,41 +104,51 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 5. Push Notification Handler
+// Payload from src/lib/push/send.ts: { title, body, url, tag, conversationId }.
+// One notification per conversation (same tag), alerting again on each new
+// message, so a customer typing five lines is one entry, not five.
 self.addEventListener('push', (event) => {
-  let data = { title: 'Zen-try Live Chat', body: 'New message received', icon: '/icon-192.png' };
+  let data = { title: 'Zen-try', body: 'New message', url: '/dashboard' };
   try {
-    if (event.data) {
-      data = event.data.json();
-    }
+    if (event.data) data = Object.assign(data, event.data.json());
   } catch (e) {
-    if (event.data) {
-      data.body = event.data.text();
-    }
+    if (event.data) data.body = event.data.text();
   }
 
   const options = {
-    body: data.body || 'New message in Zen-try',
-    icon: data.icon || '/icon-192.png',
+    body: data.body || 'New message',
+    icon: '/icon-192.png',
     badge: '/icon-192.png',
     vibrate: [100, 50, 100],
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    timestamp: Date.now(),
     data: {
       url: data.url || '/dashboard',
+      conversationId: data.conversationId || null,
     },
   };
 
   event.waitUntil(self.registration.showNotification(data.title || 'Zen-try', options));
 });
 
-// 6. Notification Click Handler
+// 6. Notification Click Handler: open the conversation. An open dashboard is
+// focused and asked to open it in place; otherwise a window opens on the
+// conversation's link.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+  const info = event.notification.data || {};
+  const targetUrl = new URL(info.url || '/dashboard', self.location.origin).href;
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
-        if (client.url.includes('/dashboard') && 'focus' in client) {
-          return client.focus();
+        if (new URL(client.url).pathname.startsWith('/dashboard') && 'focus' in client) {
+          await client.focus();
+          if (info.conversationId) {
+            client.postMessage({ type: 'OPEN_CONVERSATION', conversationId: info.conversationId });
+          }
+          return;
         }
       }
       if (self.clients.openWindow) {

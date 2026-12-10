@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { useSelectedLayoutSegment } from 'next/navigation';
 import { useEffect } from 'react';
 import { WidgetLoader } from './WidgetLoader';
 
@@ -9,6 +9,8 @@ import { WidgetLoader } from './WidgetLoader';
  * Workspace: "Zen-try" (owner: zentry385@gmail.com)
  */
 export const ZENTRY_WORKSPACE_ID = 'b2d91676-2e98-46b7-8543-6e0711c78c44';
+
+const EXCLUDED_SEGMENTS = new Set(['widget', 'dashboard', 'admin', 'help', 'csat']);
 
 /**
  * Embeds Zen-try Live Chat Support widget on public visitor pages.
@@ -19,20 +21,21 @@ export const ZENTRY_WORKSPACE_ID = 'b2d91676-2e98-46b7-8543-6e0711c78c44';
  * - /admin: Avoid overlaying super admin panel.
  * - /help: Customer help centers render their own workspace-specific HelpWidget.
  * - /csat: Customer satisfaction feedback page.
+ *
+ * The check reads the matched route, not the URL. On a customer's own domain
+ * (or <slug> subdomain) src/proxy.ts rewrites "/" to /help/<id>, but the
+ * browser's path stays "/", so a pathname check loaded our support chat on top
+ * of the customer's own widget. Must be rendered directly in the root layout.
  */
 export function ZenTryChatSupport() {
-  const pathname = usePathname() || '';
-
-  const isExcluded =
-    pathname.startsWith('/widget') ||
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/help') ||
-    pathname.startsWith('/csat');
+  const segment = useSelectedLayoutSegment();
+  const isExcluded = segment !== null && EXCLUDED_SEGMENTS.has(segment);
 
   useEffect(() => {
     const root = document.getElementById('zentry-widget-root');
     if (!root) return;
+    // Nothing of ours on this page: the widget here is the customer's own.
+    if (segment === 'help' && !window.__zentryLoaderInjected) return;
 
     if (isExcluded) {
       root.style.display = 'none';
@@ -48,7 +51,7 @@ export function ZenTryChatSupport() {
     } else {
       root.style.display = '';
     }
-  }, [isExcluded, pathname]);
+  }, [isExcluded, segment]);
 
   if (isExcluded) {
     return null;

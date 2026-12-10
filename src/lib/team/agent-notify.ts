@@ -173,7 +173,17 @@ export async function notifyTeamByEmail(input: {
  * a fire-and-forget send off); outside a request it just runs.
  */
 export function notifyTeamByEmailLater(input: Parameters<typeof notifyTeamByEmail>[0]): void {
-  const task = () => notifyTeamByEmail(input).then(() => undefined);
+  // A handover also goes to phones. Customer replies don't need it here: the
+  // database asks /api/push/dispatch for every customer message.
+  const task = () =>
+    Promise.all([
+      notifyTeamByEmail(input),
+      input.event === 'handover'
+        ? import('@/lib/push/notify').then(({ pushForHandover }) =>
+            pushForHandover({ workspaceId: input.workspaceId, conversationId: input.conversationId, preview: input.preview })
+          )
+        : Promise.resolve(null),
+    ]).then(() => undefined);
   import('next/server')
     .then(({ after }) => {
       try {

@@ -46,6 +46,7 @@ import { AutomationPage } from '@/components/automation/AutomationPage';
 import { SlaPage } from '@/components/sla/SlaPage';
 import { AuditLogPanel, SessionsPanel, TwoFactorPanel } from './SecurityPanels';
 import { NotificationPreferences } from './NotificationPreferences';
+import { PushNotificationsCard } from './PushNotificationsCard';
 import { WorkspaceGeneral } from './WorkspaceGeneral';
 import { AutoCloseCard, LinkCard, PlanPanel, RolesMatrix } from './SmallPages';
 import { ComingSoon, DirtyProvider } from './parts';
@@ -447,7 +448,12 @@ function Page({
         </div>
       );
     case 'channels:mobile':
-      return <MobileAppSettingsCard />;
+      return (
+        <div className="space-y-6">
+          <PushNotificationsCard workspaceId={workspace.id} />
+          <MobileAppSettingsCard />
+        </div>
+      );
 
     case 'widget:appearance':
       return admin('widget');

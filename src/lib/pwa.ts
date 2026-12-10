@@ -49,7 +49,12 @@ class PwaManager {
       const isNavigatorStandalone =
         typeof window !== 'undefined' &&
         (window.navigator as any)?.standalone === true;
-      const isStandalone = !!(isStandaloneDisplay || isNavigatorStandalone);
+      // The Android app (mobile/) runs the dashboard in a WebView: it is the
+      // installed app, so the install banners and prompts stay hidden.
+      const isNativeApp =
+        typeof window !== 'undefined' &&
+        ('ReactNativeWebView' in window || /ZentryApp\//.test(window.navigator.userAgent || ''));
+      const isStandalone = !!(isStandaloneDisplay || isNavigatorStandalone || isNativeApp);
 
       this.state = {
         canInstall: !!this.deferredPrompt,

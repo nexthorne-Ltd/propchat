@@ -16,6 +16,7 @@ import { getOpenUnansweredCountAction } from '@/app/actions/unanswered';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { DashboardCommandPalette } from '@/components/dashboard/DashboardCommandPalette';
 import { MobileInstallBanner } from '@/components/pwa/MobileInstallBanner';
+import { PushPromptBanner } from '@/components/pwa/PushPromptBanner';
 import { sound } from '@/lib/sound';
 import { sendBrowserNotification, cn } from '@/lib/utils';
 import { updateFaviconBadge } from '@/lib/favicon';
@@ -550,6 +551,38 @@ export default function DashboardPage() {
     const timer = window.setTimeout(() => void openLinkedConversation(id), 0);
     return () => window.clearTimeout(timer);
   }, [loading, openLinkedConversation]);
+
+  // A tapped push notification on a device where the dashboard is already
+  // open: sw.js focuses this window and asks it to open the conversation,
+  // instead of reloading the whole inbox.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; conversationId?: string } | null;
+      if (data?.type !== 'OPEN_CONVERSATION' || !data.conversationId) return;
+      if (!/^[0-9a-f-]{36}$/i.test(data.conversationId)) return;
+      void openLinkedConversation(data.conversationId);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [openLinkedConversation]);
+
+  // The same for the Android app (mobile/App.tsx): it dispatches this event
+  // when a notification is tapped, and only while the flag says we listen;
+  // otherwise it loads /dashboard?conversation=<id>.
+  useEffect(() => {
+    const onOpen = (event: CustomEvent<string>) => {
+      const id = event.detail;
+      if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) void openLinkedConversation(id);
+    };
+    const flags = window as Window & { __ZENTRY_DASHBOARD_READY__?: boolean };
+    window.addEventListener('zentry-open-conversation', onOpen);
+    flags.__ZENTRY_DASHBOARD_READY__ = true;
+    return () => {
+      flags.__ZENTRY_DASHBOARD_READY__ = false;
+      window.removeEventListener('zentry-open-conversation', onOpen);
+    };
+  }, [openLinkedConversation]);
 
   const handleOpenTickets = useCallback((target: { viewId?: string; ticketId?: string }) => {
     setTicketsRequest({ ...target, nonce: Date.now() });
@@ -1935,8 +1968,9 @@ export default function DashboardPage() {
                 : 'flex w-full md:w-[340px] xl:w-[380px] pb-14 md:pb-0'
             )}
           >
-            <div className="px-3 pt-2.5 pb-0">
+            <div className="px-3 pt-2.5 pb-0 space-y-2">
               <MobileInstallBanner onOpenModal={() => setShowMobileInstallModal(true)} />
+              {currentWorkspace?.id && <PushPromptBanner workspaceId={currentWorkspace.id} />}
             </div>
             {conversationsError && (
               <div role="alert" className="mx-3 mt-2 flex items-center gap-2 px-3 py-2 rounded-lg border border-danger-line bg-danger-soft text-xs text-danger">

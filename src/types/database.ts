@@ -52,6 +52,25 @@ export type VisitorInsert = Partial<Visitor>;
 // ============================================================================
 // 2. Agents
 // ============================================================================
+
+/**
+ * One device an agent turned notifications on for: a browser/PWA ('web', a
+ * Web Push endpoint and keys) or the Android app ('expo', an Expo push token).
+ */
+export interface AgentPushSubscription {
+  id: string;
+  agent_id: string;
+  workspace_id: string;
+  kind: 'web' | 'expo';
+  endpoint: string;
+  p256dh: string | null;
+  auth: string | null;
+  user_agent: string | null;
+  created_at: string;
+  last_success_at: string | null;
+  failure_count: number;
+}
+
 export interface Agent {
   id: string;
   name: string;

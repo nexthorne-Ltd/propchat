@@ -12,6 +12,7 @@ import {
 import { ErrorState } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { FormSkeleton, SaveBar, SettingsCard, useReportDirty } from './parts';
+import { PushNotificationsCard } from './PushNotificationsCard';
 import { errorMessage } from '@/lib/errors/user-error';
 
 /** Settings → Notifications. Per user: everyone with a seat, any role. */
@@ -84,9 +85,10 @@ export function NotificationPreferences({ workspaceId }: { workspaceId: string }
 
   return (
     <div className="space-y-6">
+      <PushNotificationsCard workspaceId={workspaceId} />
       <SettingsCard
         title="Tell me when…"
-        description="These choices are yours alone. Teammates keep their own. They are saved to your account now; delivery of agent email alerts is still being rolled out."
+        description="These choices are yours alone. Teammates keep their own. &quot;App & phone&quot; covers the open dashboard and the notifications on your phones and browsers."
       >
         <div className="overflow-x-auto -mx-1 px-1">
           <table className="w-full text-ui min-w-[28rem]">
@@ -94,7 +96,7 @@ export function NotificationPreferences({ workspaceId }: { workspaceId: string }
               <tr className="text-2xs uppercase tracking-wider text-ink-3 text-left">
                 <th className="py-2 pr-4 font-medium">Event</th>
                 <th className="py-2 px-3 font-medium text-center w-20">Email</th>
-                <th className="py-2 pl-3 font-medium text-center w-20">In-app</th>
+                <th className="py-2 pl-3 font-medium text-center w-24">App &amp; phone</th>
               </tr>
             </thead>
             <tbody>
@@ -111,7 +113,7 @@ export function NotificationPreferences({ workspaceId }: { workspaceId: string }
                         className="w-5 h-5 accent-[var(--ds-accent)] align-middle"
                         checked={draft[channel][e.id]}
                         onChange={() => toggle(channel, e.id)}
-                        aria-label={`${e.label}: ${channel === 'email' ? 'email' : 'in-app'}`}
+                        aria-label={`${e.label}: ${channel === 'email' ? 'email' : 'app and phone'}`}
                       />
                     </td>
                   ))}
